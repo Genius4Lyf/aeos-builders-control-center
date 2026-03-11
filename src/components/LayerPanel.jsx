@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { rgb } from "../utils";
-import { CopyButton, ProgressRing, WhyToggle, SeverityBadge, PriorityBadge } from "./ui";
+import { CopyButton, ProgressRing, WhyToggle, SeverityBadge, PriorityBadge, PromptBridgeButton } from "./ui";
 
-export default function LayerPanel({ layer, data, checked, onToggle, notes, onNote, answers, onAnswer, onDeepenLayer }) {
+export default function LayerPanel({ layer, data, checked, onToggle, notes, onNote, answers, onAnswer, onDeepenLayer, projectName, aiToolName }) {
   const [tab, setTab] = useState("questions");
   const [deepening, setDeepening] = useState(false);
   const [deepenError, setDeepenError] = useState(null);
@@ -84,9 +84,10 @@ export default function LayerPanel({ layer, data, checked, onToggle, notes, onNo
               const hasAnswer = !!answers[aKey]?.trim();
               return (
                 <div key={i} style={{ marginBottom: 12 }}>
-                  <div style={{ padding: "13px 16px", background: hasAnswer ? `rgba(${rgb(layer.color)},0.06)` : "rgba(255,255,255,0.03)", border: `1px solid ${hasAnswer ? `rgba(${rgb(layer.color)},0.2)` : "rgba(255,255,255,0.06)"}`, borderRadius: hasAnswer ? "10px 10px 4px 4px" : "10px 10px 4px 4px", fontFamily: "JetBrains Mono,monospace", fontSize: 13, lineHeight: 1.6, color: "rgba(255,255,255,0.82)", display: "flex", alignItems: "flex-start", gap: 10 }}>
+                  <div style={{ padding: "13px 16px", background: hasAnswer ? `rgba(${rgb(layer.color)},0.06)` : "rgba(255,255,255,0.03)", border: `1px solid ${hasAnswer ? `rgba(${rgb(layer.color)},0.2)` : "rgba(255,255,255,0.06)"}`, borderRadius: "10px 10px 4px 4px", fontFamily: "JetBrains Mono,monospace", fontSize: 13, lineHeight: 1.6, color: "rgba(255,255,255,0.82)", display: "flex", alignItems: "flex-start", gap: 10 }}>
                     <span style={{ color: hasAnswer ? layer.color : "rgba(255,255,255,0.3)", fontSize: 10, fontWeight: "bold", marginTop: 2, flexShrink: 0 }}>{hasAnswer ? "✓" : "Q" + (i + 1)}</span>
-                    <span>{q}</span>
+                    <span style={{ flex: 1 }}>{q}</span>
+                    {hasAnswer && <PromptBridgeButton question={q} answer={answers[aKey]} layerName={layer.full} projectName={projectName} aiToolName={aiToolName} color={layer.color} />}
                   </div>
                   <textarea
                     value={answers[aKey] || ""}

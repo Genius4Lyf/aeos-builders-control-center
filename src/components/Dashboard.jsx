@@ -248,7 +248,7 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                   <span style={{ color: "#E8C547", marginRight: 10, fontSize: 10, letterSpacing: 2 }}>AEOS</span>{blueprint.projectSummary}
                 </div>
               )}
-              {layer && <LayerPanel layer={layer} data={data} checked={checked} onToggle={onToggle} notes={notes} onNote={onNote} answers={answers} onAnswer={onAnswer} onDeepenLayer={onDeepenLayer} />}
+              {layer && <LayerPanel layer={layer} data={data} checked={checked} onToggle={onToggle} notes={notes} onNote={onNote} answers={answers} onAnswer={onAnswer} onDeepenLayer={onDeepenLayer} projectName={name} aiToolName={config?.aiToolName} />}
             </>
           )}
 

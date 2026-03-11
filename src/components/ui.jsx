@@ -108,6 +108,48 @@ export function WhyToggle({ text, color = "#E8C547" }) {
   );
 }
 
+// ─── Prompt Bridge Button ──────────────────────────────────────────
+// Turns a Q&A pair into a ready-to-paste prompt for the user's AI tool
+
+export function PromptBridgeButton({ question, answer, layerName, projectName, aiToolName, color }) {
+  const [copied, setCopied] = useState(false);
+
+  function buildPrompt() {
+    return `I'm working on "${projectName}" and thinking through the ${layerName}. I'm using ${aiToolName || "an AI coding tool"} to build this.
+
+I was asked: "${question}"
+
+My answer: "${answer}"
+
+Based on this context, help me take the next concrete step. Give me:
+1. Specific implementation guidance based on my answer
+2. Code or configuration I should write now
+3. Potential issues to watch for given my decision
+4. A follow-up question I should think about next
+
+Be specific to my project and my answer — no generic advice.`;
+  }
+
+  function copy() {
+    navigator.clipboard.writeText(buildPrompt()).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  }
+
+  return (
+    <button onClick={copy} title="Copy as AI prompt" style={{
+      padding: "3px 8px", background: copied ? `rgba(${rgb(color)},0.2)` : "rgba(255,255,255,0.04)",
+      border: `1px solid ${copied ? color : "rgba(255,255,255,0.08)"}`,
+      borderRadius: 5, fontFamily: "JetBrains Mono,monospace", fontSize: 8,
+      color: copied ? color : "rgba(255,255,255,0.3)", cursor: "pointer",
+      transition: "all 0.2s", letterSpacing: 1, flexShrink: 0, whiteSpace: "nowrap",
+    }}>
+      {copied ? "✓ COPIED" : "✦ ASK AI"}
+    </button>
+  );
+}
+
 // ─── Severity Badge ────────────────────────────────────────────────
 
 export function SeverityBadge({ severity }) {
