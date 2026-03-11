@@ -1,0 +1,254 @@
+import { useState } from "react";
+import { rgb } from "../utils";
+import { CopyButton, ProgressRing, WhyToggle, SeverityBadge, PriorityBadge } from "./ui";
+
+export default function LayerPanel({ layer, data, checked, onToggle, notes, onNote, answers, onAnswer }) {
+  const [tab, setTab] = useState("questions");
+
+  const baseTabs = [
+    { id: "questions", label: "Questions", icon: "?" },
+    { id: "prompts", label: "AI Prompts", icon: "✦" },
+    { id: "redFlags", label: "Red Flags", icon: "⚠" },
+    { id: "checklist", label: "Checklist", icon: "✓" },
+  ];
+
+  // Add extra tabs based on layer data
+  const extraTabs = [];
+  if (data.toolConfig) extraTabs.push({ id: "toolConfig", label: "AI Setup", icon: "⚙" });
+  if (data.starterConfigs?.length) extraTabs.push({ id: "starterConfigs", label: "Starter Files", icon: "📄" });
+  if (data.blindspots?.length) extraTabs.push({ id: "blindspots", label: "Blindspots", icon: "◎" });
+  extraTabs.push({ id: "notes", label: "My Notes", icon: "✎" });
+
+  const tabs = [...baseTabs, ...extraTabs];
+
+  const total = data.checklist?.length || 0;
+  const done = data.checklist?.filter((_, i) => checked[`${layer.id}-${i}`]).length || 0;
+  const pct = total ? Math.round((done / total) * 100) : 0;
+
+  // Normalize checklist items (support both string and object format)
+  function getChecklistItem(item) {
+    if (typeof item === "object" && item.text) return item;
+    return { text: String(item), priority: "important", why: "" };
+  }
+
+  // Normalize red flags
+  function getRedFlag(rf) {
+    if (typeof rf === "object" && rf.text) return rf;
+    return { text: String(rf), severity: "warning" };
+  }
+
+  return (
+    <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 18, overflow: "hidden", animation: "fadeUp 0.4s ease both" }}>
+      {/* Header */}
+      <div style={{ padding: "20px 24px 16px", borderBottom: "1px solid rgba(255,255,255,0.06)", background: `linear-gradient(135deg,rgba(${rgb(layer.color)},0.1) 0%,transparent 100%)`, display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <span style={{ fontSize: 28, lineHeight: 1 }}>{layer.icon}</span>
+          <div>
+            <div style={{ fontFamily: "Syne,sans-serif", fontSize: 19, fontWeight: 700, color: "#fff" }}>{layer.full}</div>
+            <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: layer.color, letterSpacing: 2, marginTop: 3 }}>{layer.tag}</div>
+          </div>
+        </div>
+        {data.insight && (
+          <div style={{ flex: 1, minWidth: 220, maxWidth: 400, padding: "10px 14px", background: `rgba(${rgb(layer.color)},0.08)`, border: `1px solid rgba(${rgb(layer.color)},0.2)`, borderRadius: 10, fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.65)", lineHeight: 1.6 }}>
+            <span style={{ color: layer.color, marginRight: 8 }}>◎ INSIGHT</span>{data.insight}
+          </div>
+        )}
+        <ProgressRing pct={pct} color={layer.color} />
+      </div>
+
+      {/* Tabs */}
+      <div style={{ display: "flex", borderBottom: "1px solid rgba(255,255,255,0.05)", overflowX: "auto" }}>
+        {tabs.map(t => (
+          <button key={t.id} onClick={() => setTab(t.id)} style={{ flex: "0 0 auto", padding: "11px 16px", background: "transparent", border: "none", borderBottom: `2px solid ${tab === t.id ? layer.color : "transparent"}`, color: tab === t.id ? layer.color : "rgba(255,255,255,0.3)", fontFamily: "JetBrains Mono,monospace", fontSize: 11, letterSpacing: 1, cursor: "pointer", transition: "all 0.2s", whiteSpace: "nowrap" }}>
+            {t.icon} {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Content */}
+      <div style={{ padding: "20px 24px", maxHeight: 520, overflowY: "auto" }}>
+
+        {/* Questions */}
+        {tab === "questions" && (
+          <>
+            <div style={{ marginBottom: 14, fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.25)", lineHeight: 1.6 }}>
+              Answer these questions to deepen your thinking. Your answers are saved automatically.
+            </div>
+            {(data.questions || []).map((q, i) => {
+              const aKey = `${layer.id}-q${i}`;
+              const hasAnswer = !!answers[aKey]?.trim();
+              return (
+                <div key={i} style={{ marginBottom: 12 }}>
+                  <div style={{ padding: "13px 16px", background: hasAnswer ? `rgba(${rgb(layer.color)},0.06)` : "rgba(255,255,255,0.03)", border: `1px solid ${hasAnswer ? `rgba(${rgb(layer.color)},0.2)` : "rgba(255,255,255,0.06)"}`, borderRadius: hasAnswer ? "10px 10px 4px 4px" : "10px 10px 4px 4px", fontFamily: "JetBrains Mono,monospace", fontSize: 13, lineHeight: 1.6, color: "rgba(255,255,255,0.82)", display: "flex", alignItems: "flex-start", gap: 10 }}>
+                    <span style={{ color: hasAnswer ? layer.color : "rgba(255,255,255,0.3)", fontSize: 10, fontWeight: "bold", marginTop: 2, flexShrink: 0 }}>{hasAnswer ? "✓" : "Q" + (i + 1)}</span>
+                    <span>{q}</span>
+                  </div>
+                  <textarea
+                    value={answers[aKey] || ""}
+                    onChange={e => onAnswer(aKey, e.target.value)}
+                    placeholder="Type your answer here..."
+                    rows={2}
+                    style={{ width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.02)", border: `1px solid ${hasAnswer ? `rgba(${rgb(layer.color)},0.15)` : "rgba(255,255,255,0.04)"}`, borderTop: "none", borderRadius: "0 0 10px 10px", padding: "10px 16px 10px 38px", fontFamily: "JetBrains Mono,monospace", fontSize: 12, color: "rgba(255,255,255,0.7)", lineHeight: 1.6, resize: "vertical", outline: "none", caretColor: layer.color, transition: "border-color 0.2s" }}
+                  />
+                </div>
+              );
+            })}
+            {data.questions?.length > 0 && (() => {
+              const answered = data.questions.filter((_, i) => answers[`${layer.id}-q${i}`]?.trim()).length;
+              return (
+                <div style={{ marginTop: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: answered === data.questions.length ? layer.color : "rgba(255,255,255,0.2)", letterSpacing: 1 }}>
+                  {answered}/{data.questions.length} ANSWERED
+                </div>
+              );
+            })()}
+          </>
+        )}
+
+        {/* AI Prompts */}
+        {tab === "prompts" && (data.prompts || []).map((p, i) => (
+          <div key={i} style={{ padding: "16px", marginBottom: 12, background: `rgba(${rgb(layer.color)},0.07)`, border: `1px solid rgba(${rgb(layer.color)},0.2)`, borderRadius: 12, fontFamily: "JetBrains Mono,monospace", fontSize: 12, lineHeight: 1.7, color: "rgba(255,255,255,0.75)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+              <span style={{ fontSize: 9, color: layer.color, letterSpacing: 3 }}>✦ PROMPT TEMPLATE {i + 1}</span>
+              <CopyButton text={p} color={layer.color} />
+            </div>
+            {p}
+          </div>
+        ))}
+
+        {/* Red Flags */}
+        {tab === "redFlags" && (data.redFlags || []).map((rfRaw, i) => {
+          const rf = getRedFlag(rfRaw);
+          return (
+            <div key={i} style={{ padding: "12px 16px", marginBottom: 8, background: "rgba(255,50,50,0.06)", border: "1px solid rgba(255,80,80,0.15)", borderRadius: 10, fontFamily: "JetBrains Mono,monospace", fontSize: 13, lineHeight: 1.5, color: "rgba(255,200,200,0.85)" }}>
+              <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+                <span style={{ color: "#FF5A5A", flexShrink: 0, marginTop: 1 }}>⚠</span>
+                <div style={{ flex: 1 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                    <span>{rf.text}</span>
+                    {rf.severity && <SeverityBadge severity={rf.severity} />}
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+
+        {/* Checklist */}
+        {tab === "checklist" && (data.checklist || []).map((itemRaw, i) => {
+          const item = getChecklistItem(itemRaw);
+          const key = `${layer.id}-${i}`, isDone = checked[key];
+          return (
+            <div key={i} style={{ marginBottom: 8 }}>
+              <div onClick={() => onToggle(key)} style={{ padding: "12px 16px", background: isDone ? `rgba(${rgb(layer.color)},0.1)` : "rgba(255,255,255,0.03)", border: `1px solid ${isDone ? `rgba(${rgb(layer.color)},0.3)` : "rgba(255,255,255,0.06)"}`, borderRadius: item.why ? "10px 10px 4px 4px" : 10, cursor: "pointer", display: "flex", gap: 12, alignItems: "center", fontFamily: "JetBrains Mono,monospace", fontSize: 13, color: isDone ? layer.color : "rgba(255,255,255,0.72)", textDecoration: isDone ? "line-through" : "none", transition: "all 0.2s" }}>
+                <div style={{ width: 20, height: 20, borderRadius: 6, flexShrink: 0, border: `2px solid ${isDone ? layer.color : "rgba(255,255,255,0.2)"}`, background: isDone ? layer.color : "transparent", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, color: "#0A0A0F", fontWeight: "bold", transition: "all 0.2s" }}>{isDone ? "✓" : ""}</div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    {item.priority && <PriorityBadge priority={item.priority} />}
+                    <span>{item.text}</span>
+                  </div>
+                </div>
+              </div>
+              {item.why && <WhyToggle text={item.why} color={layer.color} />}
+            </div>
+          );
+        })}
+
+        {/* AI Tool Configuration (ai_workflow layer) */}
+        {tab === "toolConfig" && data.toolConfig && (
+          <div>
+            {/* Setup Steps */}
+            {data.toolConfig.setupSteps?.length > 0 && (
+              <div style={{ marginBottom: 20 }}>
+                <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: layer.color, letterSpacing: 2, marginBottom: 12 }}>SETUP STEPS</div>
+                {data.toolConfig.setupSteps.map((step, i) => (
+                  <div key={i} style={{ padding: "12px 16px", marginBottom: 6, background: `rgba(${rgb(layer.color)},0.05)`, border: `1px solid rgba(${rgb(layer.color)},0.12)`, borderRadius: 10, fontFamily: "JetBrains Mono,monospace", fontSize: 12, lineHeight: 1.6, color: "rgba(255,255,255,0.75)", display: "flex", gap: 12 }}>
+                    <span style={{ color: layer.color, fontWeight: 700, flexShrink: 0 }}>{i + 1}.</span>
+                    <span>{step}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Features You Should Use */}
+            {data.toolConfig.featuresYouShouldUse?.length > 0 && (
+              <div style={{ marginBottom: 20 }}>
+                <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: layer.color, letterSpacing: 2, marginBottom: 12 }}>FEATURES YOU SHOULD BE USING</div>
+                {data.toolConfig.featuresYouShouldUse.map((f, i) => (
+                  <div key={i} style={{ padding: "14px 16px", marginBottom: 8, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 10 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                      <span style={{ fontFamily: "Syne,sans-serif", fontSize: 13, fontWeight: 700, color: "#fff" }}>{f.feature}</span>
+                      <span style={{ padding: "2px 8px", borderRadius: 4, fontSize: 9, fontFamily: "JetBrains Mono,monospace", background: f.impact === "high" ? "rgba(232,197,71,0.15)" : "rgba(255,255,255,0.06)", color: f.impact === "high" ? "#E8C547" : "rgba(255,255,255,0.3)", border: `1px solid ${f.impact === "high" ? "rgba(232,197,71,0.3)" : "rgba(255,255,255,0.08)"}` }}>
+                        {f.impact?.toUpperCase()} IMPACT
+                      </span>
+                    </div>
+                    <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.55)", lineHeight: 1.6, marginBottom: 6 }}>{f.reason}</div>
+                    {f.howTo && <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: layer.color, lineHeight: 1.5 }}>→ {f.howTo}</div>}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Prompt Patterns */}
+            {data.toolConfig.promptPatterns?.length > 0 && (
+              <div style={{ marginBottom: 20 }}>
+                <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: layer.color, letterSpacing: 2, marginBottom: 12 }}>PROMPT PATTERNS</div>
+                {data.toolConfig.promptPatterns.map((p, i) => (
+                  <div key={i} style={{ padding: "16px", marginBottom: 10, background: `rgba(${rgb(layer.color)},0.06)`, border: `1px solid rgba(${rgb(layer.color)},0.18)`, borderRadius: 12 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                      <span style={{ fontFamily: "Syne,sans-serif", fontSize: 13, fontWeight: 700, color: "#fff" }}>{p.name}</span>
+                      <CopyButton text={p.template} color={layer.color} />
+                    </div>
+                    <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.5)", lineHeight: 1.5, marginBottom: 10 }}>{p.description}</div>
+                    <div style={{ padding: "10px 14px", background: "rgba(0,0,0,0.3)", borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.65)", lineHeight: 1.7, whiteSpace: "pre-wrap" }}>{p.template}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Don't Delegate */}
+            {data.toolConfig.dontDelegate?.length > 0 && (
+              <div>
+                <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "#FF5A5A", letterSpacing: 2, marginBottom: 12 }}>WRITE THESE YOURSELF — DON'T DELEGATE TO AI</div>
+                {data.toolConfig.dontDelegate.map((item, i) => (
+                  <div key={i} style={{ padding: "10px 16px", marginBottom: 6, background: "rgba(255,50,50,0.05)", border: "1px solid rgba(255,80,80,0.12)", borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 12, color: "rgba(255,200,200,0.75)", display: "flex", gap: 10 }}>
+                    <span style={{ color: "#FF5A5A" }}>✋</span>{item}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Starter Configs */}
+        {tab === "starterConfigs" && (data.starterConfigs || []).map((cfg, i) => (
+          <div key={i} style={{ marginBottom: 14 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+              <div>
+                <span style={{ fontFamily: "Syne,sans-serif", fontSize: 13, fontWeight: 700, color: "#fff" }}>{cfg.filename}</span>
+                <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.3)", marginLeft: 12 }}>{cfg.description}</span>
+              </div>
+              <CopyButton text={cfg.content} color={layer.color} />
+            </div>
+            <pre style={{ padding: "14px 16px", background: "rgba(0,0,0,0.4)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 10, fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.65)", lineHeight: 1.6, overflow: "auto", maxHeight: 300, whiteSpace: "pre-wrap" }}>
+              {cfg.content}
+            </pre>
+          </div>
+        ))}
+
+        {/* Blindspots (testing layer) */}
+        {tab === "blindspots" && (data.blindspots || []).map((bs, i) => (
+          <div key={i} style={{ padding: "13px 16px", marginBottom: 8, background: "rgba(128,222,234,0.06)", border: "1px solid rgba(128,222,234,0.15)", borderRadius: 10, fontFamily: "JetBrains Mono,monospace", fontSize: 13, lineHeight: 1.6, color: "rgba(255,255,255,0.8)", display: "flex", gap: 12, alignItems: "flex-start" }}>
+            <span style={{ color: "#80DEEA", flexShrink: 0, marginTop: 1, fontSize: 11, fontWeight: 700 }}>◎</span>{bs}
+          </div>
+        ))}
+
+        {/* Notes */}
+        {tab === "notes" && (
+          <textarea value={notes[layer.id] || ""} onChange={e => onNote(layer.id, e.target.value)}
+            placeholder={`Capture your decisions, blockers, and context for the ${layer.full}...\n\nThis is your engineering journal.`}
+            style={{ width: "100%", boxSizing: "border-box", minHeight: 240, background: "rgba(255,255,255,0.04)", border: `1px solid rgba(${rgb(layer.color)},0.2)`, borderRadius: 10, padding: "14px 16px", resize: "vertical", fontFamily: "JetBrains Mono,monospace", fontSize: 13, color: "rgba(255,255,255,0.8)", lineHeight: 1.7, outline: "none" }} />
+        )}
+      </div>
+    </div>
+  );
+}
