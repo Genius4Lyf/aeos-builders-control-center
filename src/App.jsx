@@ -261,14 +261,28 @@ export default function App() {
 
     const parsed = await callAI(prompt, userMsg, modelId, apiKey);
 
-    // Merge deepened layer into blueprint
-    setBlueprint(prev => ({
-      ...prev,
-      layers: {
-        ...prev.layers,
-        [layerId]: { ...prev.layers[layerId], ...parsed, _deepened: true },
-      },
-    }));
+    // Merge deepened layer into blueprint, preserving original snapshot
+    setBlueprint(prev => {
+      const currentLayer = prev.layers[layerId];
+      // Save original only on first deepen — don't overwrite with already-deepened data
+      const original = currentLayer._original || {
+        questions: currentLayer.questions,
+        prompts: currentLayer.prompts,
+        redFlags: currentLayer.redFlags,
+        checklist: currentLayer.checklist,
+        insight: currentLayer.insight,
+        toolConfig: currentLayer.toolConfig,
+        starterConfigs: currentLayer.starterConfigs,
+        blindspots: currentLayer.blindspots,
+      };
+      return {
+        ...prev,
+        layers: {
+          ...prev.layers,
+          [layerId]: { ...currentLayer, ...parsed, _deepened: true, _original: original },
+        },
+      };
+    });
   }
 
   return (

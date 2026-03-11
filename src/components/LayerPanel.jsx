@@ -6,6 +6,12 @@ export default function LayerPanel({ layer, data, checked, onToggle, notes, onNo
   const [tab, setTab] = useState("questions");
   const [deepening, setDeepening] = useState(false);
   const [deepenError, setDeepenError] = useState(null);
+  const [viewMode, setViewMode] = useState("current"); // "current" | "original"
+
+  const hasOriginal = !!data._original;
+  // When viewing original, swap in the original data for display-only tabs (questions, prompts, redFlags, checklist, insight, toolConfig, starterConfigs, blindspots)
+  // Notes, answers, and checked state always use current
+  const viewData = (viewMode === "original" && hasOriginal) ? { ...data, ...data._original } : data;
 
   const baseTabs = [
     { id: "questions", label: "Questions", icon: "?" },
@@ -14,11 +20,11 @@ export default function LayerPanel({ layer, data, checked, onToggle, notes, onNo
     { id: "checklist", label: "Checklist", icon: "✓" },
   ];
 
-  // Add extra tabs based on layer data
+  // Add extra tabs based on layer data (check both current and original)
   const extraTabs = [];
-  if (data.toolConfig) extraTabs.push({ id: "toolConfig", label: "AI Setup", icon: "⚙" });
-  if (data.starterConfigs?.length) extraTabs.push({ id: "starterConfigs", label: "Starter Files", icon: "📄" });
-  if (data.blindspots?.length) extraTabs.push({ id: "blindspots", label: "Blindspots", icon: "◎" });
+  if (data.toolConfig || data._original?.toolConfig) extraTabs.push({ id: "toolConfig", label: "AI Setup", icon: "⚙" });
+  if (data.starterConfigs?.length || data._original?.starterConfigs?.length) extraTabs.push({ id: "starterConfigs", label: "Starter Files", icon: "📄" });
+  if (data.blindspots?.length || data._original?.blindspots?.length) extraTabs.push({ id: "blindspots", label: "Blindspots", icon: "◎" });
   extraTabs.push({ id: "notes", label: "My Notes", icon: "✎" });
 
   const tabs = [...baseTabs, ...extraTabs];
@@ -51,11 +57,29 @@ export default function LayerPanel({ layer, data, checked, onToggle, notes, onNo
               {layer.tag}
               {data._deepened && <span style={{ padding: "1px 6px", background: `rgba(${rgb(layer.color)},0.15)`, border: `1px solid rgba(${rgb(layer.color)},0.3)`, borderRadius: 4, fontSize: 8, letterSpacing: 1 }}>DEEPENED</span>}
             </div>
+            {hasOriginal && (
+              <div style={{ display: "flex", gap: 4, marginTop: 6 }}>
+                <button onClick={() => setViewMode("current")} style={{
+                  padding: "3px 8px", borderRadius: 4, cursor: "pointer", border: "none",
+                  background: viewMode === "current" ? `rgba(${rgb(layer.color)},0.2)` : "rgba(255,255,255,0.04)",
+                  fontFamily: "JetBrains Mono,monospace", fontSize: 8, letterSpacing: 1,
+                  color: viewMode === "current" ? layer.color : "rgba(255,255,255,0.25)",
+                  transition: "all 0.2s",
+                }}>CURRENT</button>
+                <button onClick={() => setViewMode("original")} style={{
+                  padding: "3px 8px", borderRadius: 4, cursor: "pointer", border: "none",
+                  background: viewMode === "original" ? "rgba(255,255,255,0.1)" : "rgba(255,255,255,0.04)",
+                  fontFamily: "JetBrains Mono,monospace", fontSize: 8, letterSpacing: 1,
+                  color: viewMode === "original" ? "rgba(255,255,255,0.6)" : "rgba(255,255,255,0.25)",
+                  transition: "all 0.2s",
+                }}>ORIGINAL</button>
+              </div>
+            )}
           </div>
         </div>
-        {data.insight && (
+        {viewData.insight && (
           <div style={{ flex: 1, minWidth: 220, maxWidth: 400, padding: "10px 14px", background: `rgba(${rgb(layer.color)},0.08)`, border: `1px solid rgba(${rgb(layer.color)},0.2)`, borderRadius: 10, fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.65)", lineHeight: 1.6 }}>
-            <span style={{ color: layer.color, marginRight: 8 }}>◎ INSIGHT</span>{data.insight}
+            <span style={{ color: layer.color, marginRight: 8 }}>◎ INSIGHT</span>{viewData.insight}
           </div>
         )}
         <ProgressRing pct={pct} color={layer.color} />
@@ -73,13 +97,23 @@ export default function LayerPanel({ layer, data, checked, onToggle, notes, onNo
       {/* Content */}
       <div style={{ padding: "20px 24px", maxHeight: 520, overflowY: "auto" }}>
 
+        {/* Original mode banner */}
+        {viewMode === "original" && hasOriginal && (
+          <div style={{ marginBottom: 14, padding: "8px 14px", background: "rgba(255,255,255,0.04)", border: "1px dashed rgba(255,255,255,0.12)", borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.35)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <span>Viewing original blueprint before deepening</span>
+            <button onClick={() => setViewMode("current")} style={{ padding: "2px 8px", background: `rgba(${rgb(layer.color)},0.15)`, border: `1px solid rgba(${rgb(layer.color)},0.3)`, borderRadius: 4, fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: layer.color, cursor: "pointer", letterSpacing: 1 }}>
+              VIEW CURRENT →
+            </button>
+          </div>
+        )}
+
         {/* Questions */}
         {tab === "questions" && (
           <>
             <div style={{ marginBottom: 14, fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.25)", lineHeight: 1.6 }}>
-              Answer these questions to deepen your thinking. Your answers are saved automatically.
+              {viewMode === "original" ? "These were the original questions before deepening." : "Answer these questions to deepen your thinking. Your answers are saved automatically."}
             </div>
-            {(data.questions || []).map((q, i) => {
+            {(viewData.questions || []).map((q, i) => {
               const aKey = `${layer.id}-q${i}`;
               const hasAnswer = !!answers[aKey]?.trim();
               return (
@@ -89,17 +123,19 @@ export default function LayerPanel({ layer, data, checked, onToggle, notes, onNo
                     <span style={{ flex: 1 }}>{q}</span>
                     {hasAnswer && <PromptBridgeButton question={q} answer={answers[aKey]} layerName={layer.full} projectName={projectName} aiToolName={aiToolName} color={layer.color} />}
                   </div>
-                  <textarea
-                    value={answers[aKey] || ""}
-                    onChange={e => onAnswer(aKey, e.target.value)}
-                    placeholder="Type your answer here..."
-                    rows={2}
-                    style={{ width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.02)", border: `1px solid ${hasAnswer ? `rgba(${rgb(layer.color)},0.15)` : "rgba(255,255,255,0.04)"}`, borderTop: "none", borderRadius: "0 0 10px 10px", padding: "10px 16px 10px 38px", fontFamily: "JetBrains Mono,monospace", fontSize: 12, color: "rgba(255,255,255,0.7)", lineHeight: 1.6, resize: "vertical", outline: "none", caretColor: layer.color, transition: "border-color 0.2s" }}
-                  />
+                  {viewMode === "current" && (
+                    <textarea
+                      value={answers[aKey] || ""}
+                      onChange={e => onAnswer(aKey, e.target.value)}
+                      placeholder="Type your answer here..."
+                      rows={2}
+                      style={{ width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.02)", border: `1px solid ${hasAnswer ? `rgba(${rgb(layer.color)},0.15)` : "rgba(255,255,255,0.04)"}`, borderTop: "none", borderRadius: "0 0 10px 10px", padding: "10px 16px 10px 38px", fontFamily: "JetBrains Mono,monospace", fontSize: 12, color: "rgba(255,255,255,0.7)", lineHeight: 1.6, resize: "vertical", outline: "none", caretColor: layer.color, transition: "border-color 0.2s" }}
+                    />
+                  )}
                 </div>
               );
             })}
-            {data.questions?.length > 0 && (() => {
+            {viewMode === "current" && data.questions?.length > 0 && (() => {
               const answered = data.questions.filter((_, i) => answers[`${layer.id}-q${i}`]?.trim()).length;
               const canDeepen = answered > 0;
 
@@ -160,7 +196,7 @@ export default function LayerPanel({ layer, data, checked, onToggle, notes, onNo
         )}
 
         {/* AI Prompts */}
-        {tab === "prompts" && (data.prompts || []).map((p, i) => (
+        {tab === "prompts" && (viewData.prompts || []).map((p, i) => (
           <div key={i} style={{ padding: "16px", marginBottom: 12, background: `rgba(${rgb(layer.color)},0.07)`, border: `1px solid rgba(${rgb(layer.color)},0.2)`, borderRadius: 12, fontFamily: "JetBrains Mono,monospace", fontSize: 12, lineHeight: 1.7, color: "rgba(255,255,255,0.75)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
               <span style={{ fontSize: 9, color: layer.color, letterSpacing: 3 }}>✦ PROMPT TEMPLATE {i + 1}</span>
@@ -171,7 +207,7 @@ export default function LayerPanel({ layer, data, checked, onToggle, notes, onNo
         ))}
 
         {/* Red Flags */}
-        {tab === "redFlags" && (data.redFlags || []).map((rfRaw, i) => {
+        {tab === "redFlags" && (viewData.redFlags || []).map((rfRaw, i) => {
           const rf = getRedFlag(rfRaw);
           return (
             <div key={i} style={{ padding: "12px 16px", marginBottom: 8, background: "rgba(255,50,50,0.06)", border: "1px solid rgba(255,80,80,0.15)", borderRadius: 10, fontFamily: "JetBrains Mono,monospace", fontSize: 13, lineHeight: 1.5, color: "rgba(255,200,200,0.85)" }}>
@@ -189,12 +225,12 @@ export default function LayerPanel({ layer, data, checked, onToggle, notes, onNo
         })}
 
         {/* Checklist */}
-        {tab === "checklist" && (data.checklist || []).map((itemRaw, i) => {
+        {tab === "checklist" && (viewData.checklist || []).map((itemRaw, i) => {
           const item = getChecklistItem(itemRaw);
           const key = `${layer.id}-${i}`, isDone = checked[key];
           return (
             <div key={i} style={{ marginBottom: 8 }}>
-              <div onClick={() => onToggle(key)} style={{ padding: "12px 16px", background: isDone ? `rgba(${rgb(layer.color)},0.1)` : "rgba(255,255,255,0.03)", border: `1px solid ${isDone ? `rgba(${rgb(layer.color)},0.3)` : "rgba(255,255,255,0.06)"}`, borderRadius: item.why ? "10px 10px 4px 4px" : 10, cursor: "pointer", display: "flex", gap: 12, alignItems: "center", fontFamily: "JetBrains Mono,monospace", fontSize: 13, color: isDone ? layer.color : "rgba(255,255,255,0.72)", textDecoration: isDone ? "line-through" : "none", transition: "all 0.2s" }}>
+              <div onClick={() => viewMode === "current" && onToggle(key)} style={{ padding: "12px 16px", background: isDone ? `rgba(${rgb(layer.color)},0.1)` : "rgba(255,255,255,0.03)", border: `1px solid ${isDone ? `rgba(${rgb(layer.color)},0.3)` : "rgba(255,255,255,0.06)"}`, borderRadius: item.why ? "10px 10px 4px 4px" : 10, cursor: viewMode === "current" ? "pointer" : "default", display: "flex", gap: 12, alignItems: "center", fontFamily: "JetBrains Mono,monospace", fontSize: 13, color: isDone ? layer.color : "rgba(255,255,255,0.72)", textDecoration: isDone ? "line-through" : "none", transition: "all 0.2s", opacity: viewMode === "original" ? 0.7 : 1 }}>
                 <div style={{ width: 20, height: 20, borderRadius: 6, flexShrink: 0, border: `2px solid ${isDone ? layer.color : "rgba(255,255,255,0.2)"}`, background: isDone ? layer.color : "transparent", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, color: "#0A0A0F", fontWeight: "bold", transition: "all 0.2s" }}>{isDone ? "✓" : ""}</div>
                 <div style={{ flex: 1 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -209,13 +245,13 @@ export default function LayerPanel({ layer, data, checked, onToggle, notes, onNo
         })}
 
         {/* AI Tool Configuration (ai_workflow layer) */}
-        {tab === "toolConfig" && data.toolConfig && (
+        {tab === "toolConfig" && viewData.toolConfig && (
           <div>
             {/* Setup Steps */}
-            {data.toolConfig.setupSteps?.length > 0 && (
+            {viewData.toolConfig.setupSteps?.length > 0 && (
               <div style={{ marginBottom: 20 }}>
                 <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: layer.color, letterSpacing: 2, marginBottom: 12 }}>SETUP STEPS</div>
-                {data.toolConfig.setupSteps.map((step, i) => (
+                {viewData.toolConfig.setupSteps.map((step, i) => (
                   <div key={i} style={{ padding: "12px 16px", marginBottom: 6, background: `rgba(${rgb(layer.color)},0.05)`, border: `1px solid rgba(${rgb(layer.color)},0.12)`, borderRadius: 10, fontFamily: "JetBrains Mono,monospace", fontSize: 12, lineHeight: 1.6, color: "rgba(255,255,255,0.75)", display: "flex", gap: 12 }}>
                     <span style={{ color: layer.color, fontWeight: 700, flexShrink: 0 }}>{i + 1}.</span>
                     <span>{step}</span>
@@ -225,10 +261,10 @@ export default function LayerPanel({ layer, data, checked, onToggle, notes, onNo
             )}
 
             {/* Features You Should Use */}
-            {data.toolConfig.featuresYouShouldUse?.length > 0 && (
+            {viewData.toolConfig.featuresYouShouldUse?.length > 0 && (
               <div style={{ marginBottom: 20 }}>
                 <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: layer.color, letterSpacing: 2, marginBottom: 12 }}>FEATURES YOU SHOULD BE USING</div>
-                {data.toolConfig.featuresYouShouldUse.map((f, i) => (
+                {viewData.toolConfig.featuresYouShouldUse.map((f, i) => (
                   <div key={i} style={{ padding: "14px 16px", marginBottom: 8, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 10 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
                       <span style={{ fontFamily: "Syne,sans-serif", fontSize: 13, fontWeight: 700, color: "#fff" }}>{f.feature}</span>
@@ -244,10 +280,10 @@ export default function LayerPanel({ layer, data, checked, onToggle, notes, onNo
             )}
 
             {/* Prompt Patterns */}
-            {data.toolConfig.promptPatterns?.length > 0 && (
+            {viewData.toolConfig.promptPatterns?.length > 0 && (
               <div style={{ marginBottom: 20 }}>
                 <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: layer.color, letterSpacing: 2, marginBottom: 12 }}>PROMPT PATTERNS</div>
-                {data.toolConfig.promptPatterns.map((p, i) => (
+                {viewData.toolConfig.promptPatterns.map((p, i) => (
                   <div key={i} style={{ padding: "16px", marginBottom: 10, background: `rgba(${rgb(layer.color)},0.06)`, border: `1px solid rgba(${rgb(layer.color)},0.18)`, borderRadius: 12 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
                       <span style={{ fontFamily: "Syne,sans-serif", fontSize: 13, fontWeight: 700, color: "#fff" }}>{p.name}</span>
@@ -261,10 +297,10 @@ export default function LayerPanel({ layer, data, checked, onToggle, notes, onNo
             )}
 
             {/* Don't Delegate */}
-            {data.toolConfig.dontDelegate?.length > 0 && (
+            {viewData.toolConfig.dontDelegate?.length > 0 && (
               <div>
                 <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "#FF5A5A", letterSpacing: 2, marginBottom: 12 }}>WRITE THESE YOURSELF — DON'T DELEGATE TO AI</div>
-                {data.toolConfig.dontDelegate.map((item, i) => (
+                {viewData.toolConfig.dontDelegate.map((item, i) => (
                   <div key={i} style={{ padding: "10px 16px", marginBottom: 6, background: "rgba(255,50,50,0.05)", border: "1px solid rgba(255,80,80,0.12)", borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 12, color: "rgba(255,200,200,0.75)", display: "flex", gap: 10 }}>
                     <span style={{ color: "#FF5A5A" }}>✋</span>{item}
                   </div>
@@ -275,7 +311,7 @@ export default function LayerPanel({ layer, data, checked, onToggle, notes, onNo
         )}
 
         {/* Starter Configs */}
-        {tab === "starterConfigs" && (data.starterConfigs || []).map((cfg, i) => (
+        {tab === "starterConfigs" && (viewData.starterConfigs || []).map((cfg, i) => (
           <div key={i} style={{ marginBottom: 14 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
               <div>
@@ -291,7 +327,7 @@ export default function LayerPanel({ layer, data, checked, onToggle, notes, onNo
         ))}
 
         {/* Blindspots (testing layer) */}
-        {tab === "blindspots" && (data.blindspots || []).map((bs, i) => (
+        {tab === "blindspots" && (viewData.blindspots || []).map((bs, i) => (
           <div key={i} style={{ padding: "13px 16px", marginBottom: 8, background: "rgba(128,222,234,0.06)", border: "1px solid rgba(128,222,234,0.15)", borderRadius: 10, fontFamily: "JetBrains Mono,monospace", fontSize: 13, lineHeight: 1.6, color: "rgba(255,255,255,0.8)", display: "flex", gap: 12, alignItems: "flex-start" }}>
             <span style={{ color: "#80DEEA", flexShrink: 0, marginTop: 1, fontSize: 11, fontWeight: 700 }}>◎</span>{bs}
           </div>
