@@ -2,8 +2,10 @@ import { useState } from "react";
 import { rgb } from "../utils";
 import { CopyButton, ProgressRing, WhyToggle, SeverityBadge, PriorityBadge } from "./ui";
 
-export default function LayerPanel({ layer, data, checked, onToggle, notes, onNote, answers, onAnswer }) {
+export default function LayerPanel({ layer, data, checked, onToggle, notes, onNote, answers, onAnswer, onDeepenLayer }) {
   const [tab, setTab] = useState("questions");
+  const [deepening, setDeepening] = useState(false);
+  const [deepenError, setDeepenError] = useState(null);
 
   const baseTabs = [
     { id: "questions", label: "Questions", icon: "?" },
@@ -45,7 +47,10 @@ export default function LayerPanel({ layer, data, checked, onToggle, notes, onNo
           <span style={{ fontSize: 28, lineHeight: 1 }}>{layer.icon}</span>
           <div>
             <div style={{ fontFamily: "Syne,sans-serif", fontSize: 19, fontWeight: 700, color: "#fff" }}>{layer.full}</div>
-            <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: layer.color, letterSpacing: 2, marginTop: 3 }}>{layer.tag}</div>
+            <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: layer.color, letterSpacing: 2, marginTop: 3, display: "flex", alignItems: "center", gap: 8 }}>
+              {layer.tag}
+              {data._deepened && <span style={{ padding: "1px 6px", background: `rgba(${rgb(layer.color)},0.15)`, border: `1px solid rgba(${rgb(layer.color)},0.3)`, borderRadius: 4, fontSize: 8, letterSpacing: 1 }}>DEEPENED</span>}
+            </div>
           </div>
         </div>
         {data.insight && (
@@ -95,9 +100,58 @@ export default function LayerPanel({ layer, data, checked, onToggle, notes, onNo
             })}
             {data.questions?.length > 0 && (() => {
               const answered = data.questions.filter((_, i) => answers[`${layer.id}-q${i}`]?.trim()).length;
+              const canDeepen = answered > 0;
+
+              async function handleDeepen() {
+                setDeepening(true);
+                setDeepenError(null);
+                try {
+                  await onDeepenLayer(layer.id);
+                } catch (e) {
+                  setDeepenError(e.message || "Failed to deepen layer");
+                } finally {
+                  setDeepening(false);
+                }
+              }
+
               return (
-                <div style={{ marginTop: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: answered === data.questions.length ? layer.color : "rgba(255,255,255,0.2)", letterSpacing: 1 }}>
-                  {answered}/{data.questions.length} ANSWERED
+                <div style={{ marginTop: 14, display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
+                  <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: answered === data.questions.length ? layer.color : "rgba(255,255,255,0.2)", letterSpacing: 1 }}>
+                    {answered}/{data.questions.length} ANSWERED
+                    {data._deepened && <span style={{ marginLeft: 10, color: layer.color }}>· DEEPENED</span>}
+                  </div>
+                  <button
+                    onClick={handleDeepen}
+                    disabled={!canDeepen || deepening}
+                    style={{
+                      padding: "9px 18px",
+                      background: canDeepen && !deepening ? `linear-gradient(135deg,${layer.color},rgba(${rgb(layer.color)},0.7))` : "rgba(255,255,255,0.04)",
+                      border: canDeepen && !deepening ? "none" : "1px solid rgba(255,255,255,0.08)",
+                      borderRadius: 8,
+                      fontFamily: "JetBrains Mono,monospace",
+                      fontSize: 10,
+                      fontWeight: 700,
+                      letterSpacing: 2,
+                      color: canDeepen && !deepening ? "#0A0A0F" : "rgba(255,255,255,0.2)",
+                      cursor: canDeepen && !deepening ? "pointer" : "not-allowed",
+                      transition: "all 0.3s",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      boxShadow: canDeepen && !deepening ? `0 0 20px rgba(${rgb(layer.color)},0.25)` : "none",
+                    }}
+                  >
+                    {deepening ? (
+                      <><span style={{ display: "inline-block", animation: "spin 1s linear infinite" }}>◌</span> DEEPENING…</>
+                    ) : (
+                      <>{data._deepened ? "RE-DEEPEN" : "DEEPEN THIS LAYER"} →</>
+                    )}
+                  </button>
+                  {deepenError && (
+                    <div style={{ width: "100%", padding: "8px 12px", marginTop: 4, background: "rgba(255,50,50,0.08)", border: "1px solid rgba(255,80,80,0.15)", borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "#FF8888" }}>
+                      {deepenError}
+                    </div>
+                  )}
                 </div>
               );
             })()}

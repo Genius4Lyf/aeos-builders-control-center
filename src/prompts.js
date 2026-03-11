@@ -139,6 +139,80 @@ function getStageContext(stage) {
   return "- Stage: Not specified";
 }
 
+// ─── Deepen Layer Prompt Builder ───────────────────────────────────
+
+export function buildDeepenPrompt({ layerId, layerName, projectName, projectDesc, originalData, userAnswers, skillLevel, techStack, aiTool }) {
+  const stackDesc = buildStackDescription(techStack);
+  const levelInstructions = getLevelInstructions(skillLevel);
+  const toolName = aiTool?.name || "their AI coding tool";
+
+  // Build Q&A context from user's answers
+  const qaContext = (originalData.questions || [])
+    .map((q, i) => {
+      const answer = userAnswers[`${layerId}-q${i}`];
+      return answer?.trim() ? `Q: ${q}\nA: ${answer.trim()}` : `Q: ${q}\nA: (not answered)`;
+    })
+    .join("\n\n");
+
+  // Build summary of existing layer content
+  const existingSummary = [
+    originalData.insight ? `Current insight: ${originalData.insight}` : "",
+    originalData.redFlags?.length ? `Current red flags: ${originalData.redFlags.length} items` : "",
+    originalData.checklist?.length ? `Current checklist: ${originalData.checklist.length} items` : "",
+  ].filter(Boolean).join("\n");
+
+  return `You are AEOS — the Artificial Intelligence Engineering Operating System. You are deepening the analysis for a specific engineering layer based on the developer's answers to your initial questions.
+
+${levelInstructions}
+
+PROJECT CONTEXT:
+- Project: ${projectName}
+- Description: ${projectDesc}
+- Tech stack: ${stackDesc}
+- AI coding tool: ${toolName}
+
+LAYER BEING DEEPENED: ${layerName} (${layerId})
+
+PREVIOUS ANALYSIS SUMMARY:
+${existingSummary}
+
+DEVELOPER'S ANSWERS TO YOUR QUESTIONS:
+${qaContext}
+
+Based on these answers, generate a DEEPER, more specific version of this layer. Your new output should:
+1. Replace generic advice with hyper-specific guidance based on their answers
+2. Generate NEW questions that dig deeper based on what they revealed
+3. Update red flags based on risks their answers exposed
+4. Refine the checklist to reflect their actual decisions and constraints
+5. Provide more targeted AI prompts that incorporate their specific context
+6. Sharpen the insight based on what you now know
+
+Respond ONLY with valid JSON. No markdown, no backticks, no explanation.
+
+Format (same structure as the original layer, return ONLY this one layer's data):
+{
+  "questions": ["5 NEW deeper follow-up questions based on their answers — push them further"],
+  "prompts": ["3 highly specific prompt templates for ${toolName} incorporating their answers — with [PLACEHOLDERS] only where truly needed"],
+  "redFlags": [
+    {"text": "specific risk based on their answers", "severity": "critical|warning|info"},
+    ...4 total
+  ],
+  "checklist": [
+    {"text": "concrete action item reflecting their decisions", "priority": "critical|important|nice-to-have", "why": "explanation tied to their specific situation"},
+    ...6 total
+  ],
+  "insight": "1 sharp strategic insight based on what their answers reveal about this project"${layerId === "ai_workflow" ? `,
+  "toolConfig": {
+    "setupSteps": ["3-5 refined steps to configure ${toolName} for their specific workflow"],
+    "featuresYouShouldUse": [{"feature": "name", "impact": "high|medium", "reason": "why for THEIR project", "howTo": "setup instruction"}],
+    "promptPatterns": [{"name": "pattern name", "description": "when to use", "template": "ready-to-paste prompt"}],
+    "dontDelegate": ["things to write themselves based on their answers"]
+  }` : ""}${layerId === "tooling" || layerId === "deployment" ? `,
+  "starterConfigs": [{"filename": "config filename", "description": "what it does", "content": "actual file content"}]` : ""}${layerId === "testing" ? `,
+  "blindspots": ["5 specific test blindspots based on their answers"]` : ""}
+}`;
+}
+
 // ─── Error Lab Prompt Builder ──────────────────────────────────────
 
 export function buildErrorPrompt({ error, projectName, techStack, skillLevel }) {

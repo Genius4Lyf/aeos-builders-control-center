@@ -5,7 +5,7 @@ import { ProgressRing } from "./ui";
 import LayerPanel from "./LayerPanel";
 import ErrorLab from "./ErrorLab";
 
-export default function Dashboard({ name, blueprint, config, onReset, checked, onToggle, notes, onNote, answers, onAnswer, modelId, apiKey }) {
+export default function Dashboard({ name, blueprint, config, onReset, checked, onToggle, notes, onNote, answers, onAnswer, onDeepenLayer, modelId, apiKey }) {
   const [activeView, setActiveView] = useState("layers"); // layers | errorlab
   const [activeLayer, setActiveLayer] = useState(() => {
     // Start with first recommended layer or "intent"
@@ -16,15 +16,57 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
   const layer = LAYERS.find(l => l.id === activeLayer);
   const data = blueprint.layers?.[activeLayer] || {};
 
-  function getPct(lid) {
-    const d = blueprint.layers?.[lid]; if (!d?.checklist) return 0;
-    const items = d.checklist;
-    return Math.round((items.filter((_, i) => checked[`${lid}-${i}`]).length / items.length) * 100);
+  function getLayerHealth(lid) {
+    const d = blueprint.layers?.[lid];
+    if (!d) return { score: 0, checklist: 0, questions: 0, deepened: false, hasNotes: false, signals: [] };
+
+    // Checklist progress (40% weight)
+    const totalChecklist = d.checklist?.length || 0;
+    const doneChecklist = d.checklist?.filter((_, i) => checked[`${lid}-${i}`]).length || 0;
+    const checklistPct = totalChecklist ? Math.round((doneChecklist / totalChecklist) * 100) : 0;
+
+    // Questions answered (30% weight)
+    const totalQuestions = d.questions?.length || 0;
+    const answeredQuestions = d.questions?.filter((_, i) => answers[`${lid}-q${i}`]?.trim()).length || 0;
+    const questionsPct = totalQuestions ? Math.round((answeredQuestions / totalQuestions) * 100) : 0;
+
+    // Deepened (15% weight)
+    const deepened = !!d._deepened;
+
+    // Notes written (15% weight)
+    const hasNotes = !!notes[lid]?.trim();
+
+    // Weighted score
+    const score = Math.round(
+      (checklistPct * 0.4) +
+      (questionsPct * 0.3) +
+      (deepened ? 15 : 0) +
+      (hasNotes ? 15 : 0)
+    );
+
+    // Build signal indicators
+    const signals = [];
+    if (answeredQuestions > 0) signals.push({ icon: "?", done: answeredQuestions === totalQuestions, label: `${answeredQuestions}/${totalQuestions}` });
+    if (doneChecklist > 0) signals.push({ icon: "✓", done: doneChecklist === totalChecklist, label: `${doneChecklist}/${totalChecklist}` });
+    if (deepened) signals.push({ icon: "◎", done: true, label: "deep" });
+    if (hasNotes) signals.push({ icon: "✎", done: true, label: "notes" });
+
+    return { score, checklist: checklistPct, questions: questionsPct, deepened, hasNotes, signals, answeredQuestions, totalQuestions, doneChecklist, totalChecklist };
+  }
+
+  function getHealthColor(score) {
+    if (score >= 75) return "#7EE8A2";
+    if (score >= 40) return "#E8C547";
+    if (score > 0) return "#FFB347";
+    return "rgba(255,255,255,0.1)";
   }
 
   const totalT = LAYERS.reduce((s, l) => s + (blueprint.layers?.[l.id]?.checklist?.length || 0), 0);
   const doneT = LAYERS.reduce((s, l) => s + (blueprint.layers?.[l.id]?.checklist?.filter((_, i) => checked[`${l.id}-${i}`]).length || 0), 0);
   const overall = totalT ? Math.round((doneT / totalT) * 100) : 0;
+
+  // Overall health across all layers
+  const overallHealth = Math.round(LAYERS.reduce((s, l) => s + getLayerHealth(l.id).score, 0) / LAYERS.length);
 
   function handleExport() {
     const md = exportMarkdown(name, blueprint, checked, notes, answers, LAYERS);
@@ -52,7 +94,7 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
           </div>
         </div>
 
-        {/* Maturity + Progress */}
+        {/* Maturity + Health + Progress */}
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
           {blueprint.maturityScore != null && (
             <div style={{ textAlign: "center" }}>
@@ -62,6 +104,12 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
               <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.2)", letterSpacing: 1 }}>MATURITY</div>
             </div>
           )}
+          <div style={{ textAlign: "center" }}>
+            <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 14, fontWeight: 500, color: getHealthColor(overallHealth) }}>
+              {overallHealth}
+            </div>
+            <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.2)", letterSpacing: 1 }}>HEALTH</div>
+          </div>
           <div style={{ textAlign: "right" }}>
             <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 16, fontWeight: 500, color: "#E8C547" }}>{overall}%</div>
             <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.2)", letterSpacing: 2 }}>{doneT}/{totalT} TASKS</div>
@@ -134,41 +182,61 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
           </div>
 
           {/* Layer Navigation by Phase */}
-          {activeView === "layers" && layersByPhase.map(phase => (
-            <div key={phase.id}>
-              <div style={{ padding: "8px 18px 4px", fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.15)", letterSpacing: 3 }}>
-                {phase.name.toUpperCase()}
+          {activeView === "layers" && layersByPhase.map(phase => {
+            const phaseHealth = Math.round(phase.layers.reduce((s, l) => s + getLayerHealth(l.id).score, 0) / phase.layers.length);
+            return (
+              <div key={phase.id}>
+                <div style={{ padding: "8px 18px 4px", fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.15)", letterSpacing: 3, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <span>{phase.name.toUpperCase()}</span>
+                  <span style={{ color: getHealthColor(phaseHealth), letterSpacing: 1 }}>{phaseHealth}%</span>
+                </div>
+                {phase.layers.map(l => {
+                  const health = getLayerHealth(l.id);
+                  const isA = activeLayer === l.id && activeView === "layers";
+                  const hasData = !!blueprint.layers?.[l.id];
+                  const hColor = getHealthColor(health.score);
+                  return (
+                    <button key={l.id}
+                      onClick={() => { setActiveLayer(l.id); setActiveView("layers"); setSidebarOpen(false); }}
+                      style={{
+                        margin: "0 6px", padding: "10px 12px", width: "calc(100% - 12px)", textAlign: "left",
+                        background: isA ? `rgba(${rgb(l.color)},0.12)` : "transparent",
+                        border: `1px solid ${isA ? `rgba(${rgb(l.color)},0.3)` : "transparent"}`,
+                        borderRadius: 10, cursor: "pointer", display: "flex", alignItems: "center", gap: 8,
+                        transition: "all 0.2s", opacity: hasData ? 1 : 0.4,
+                      }}
+                      onMouseEnter={e => { if (!isA) e.currentTarget.style.background = "rgba(255,255,255,0.04)" }}
+                      onMouseLeave={e => { if (!isA) e.currentTarget.style.background = "transparent" }}
+                    >
+                      {/* Health dot */}
+                      <div style={{ width: 8, height: 8, borderRadius: "50%", flexShrink: 0, background: health.score > 0 ? hColor : "rgba(255,255,255,0.06)", boxShadow: health.score >= 75 ? `0 0 6px ${hColor}` : "none", transition: "all 0.4s" }} />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontFamily: "Syne,sans-serif", fontSize: 12, fontWeight: 700, color: isA ? l.color : "rgba(255,255,255,0.6)" }}>{l.name}</div>
+                        {/* Signal icons */}
+                        <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 2 }}>
+                          <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.2)" }}>{l.num}</span>
+                          {health.signals.map((sig, si) => (
+                            <span key={si} style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 7, color: sig.done ? l.color : "rgba(255,255,255,0.2)", letterSpacing: 0 }} title={sig.label}>
+                              {sig.icon}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                      {/* Multi-bar health indicator */}
+                      <div style={{ display: "flex", flexDirection: "column", gap: 2, flexShrink: 0, width: 28 }}>
+                        <div style={{ width: 28, height: 2, background: "rgba(255,255,255,0.05)", borderRadius: 1 }} title={`Tasks: ${health.checklist}%`}>
+                          <div style={{ width: `${health.checklist}%`, height: "100%", background: l.color, borderRadius: 1, transition: "width 0.4s ease" }} />
+                        </div>
+                        <div style={{ width: 28, height: 2, background: "rgba(255,255,255,0.05)", borderRadius: 1 }} title={`Questions: ${health.questions}%`}>
+                          <div style={{ width: `${health.questions}%`, height: "100%", background: "rgba(255,255,255,0.3)", borderRadius: 1, transition: "width 0.4s ease" }} />
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
-              {phase.layers.map(l => {
-                const pct = getPct(l.id);
-                const isA = activeLayer === l.id && activeView === "layers";
-                const hasData = !!blueprint.layers?.[l.id];
-                return (
-                  <button key={l.id}
-                    onClick={() => { setActiveLayer(l.id); setActiveView("layers"); setSidebarOpen(false); }}
-                    style={{
-                      margin: "0 6px", padding: "10px 12px", width: "calc(100% - 12px)", textAlign: "left",
-                      background: isA ? `rgba(${rgb(l.color)},0.12)` : "transparent",
-                      border: `1px solid ${isA ? `rgba(${rgb(l.color)},0.3)` : "transparent"}`,
-                      borderRadius: 10, cursor: "pointer", display: "flex", alignItems: "center", gap: 8,
-                      transition: "all 0.2s", opacity: hasData ? 1 : 0.4,
-                    }}
-                    onMouseEnter={e => { if (!isA) e.currentTarget.style.background = "rgba(255,255,255,0.04)" }}
-                    onMouseLeave={e => { if (!isA) e.currentTarget.style.background = "transparent" }}
-                  >
-                    <span style={{ fontSize: 14, lineHeight: 1, flexShrink: 0 }}>{l.icon}</span>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontFamily: "Syne,sans-serif", fontSize: 12, fontWeight: 700, color: isA ? l.color : "rgba(255,255,255,0.6)" }}>{l.name}</div>
-                      <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.2)", marginTop: 1 }}>{l.num} · {pct}%</div>
-                    </div>
-                    <div style={{ width: 24, height: 3, background: "rgba(255,255,255,0.07)", borderRadius: 2, flexShrink: 0 }}>
-                      <div style={{ width: `${pct}%`, height: "100%", background: l.color, borderRadius: 2, transition: "width 0.4s ease" }} />
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         {/* Main Content */}
@@ -180,7 +248,7 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                   <span style={{ color: "#E8C547", marginRight: 10, fontSize: 10, letterSpacing: 2 }}>AEOS</span>{blueprint.projectSummary}
                 </div>
               )}
-              {layer && <LayerPanel layer={layer} data={data} checked={checked} onToggle={onToggle} notes={notes} onNote={onNote} answers={answers} onAnswer={onAnswer} />}
+              {layer && <LayerPanel layer={layer} data={data} checked={checked} onToggle={onToggle} notes={notes} onNote={onNote} answers={answers} onAnswer={onAnswer} onDeepenLayer={onDeepenLayer} />}
             </>
           )}
 

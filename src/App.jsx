@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { LAYERS } from "./constants";
 import { loadSession, saveSession, clearSession, loadProjects, saveProject, deleteProject, generateId } from "./utils";
-import { buildSystemPrompt } from "./prompts";
+import { buildSystemPrompt, buildDeepenPrompt } from "./prompts";
 import Onboarding from "./components/Onboarding";
 import Dashboard from "./components/Dashboard";
 
@@ -186,6 +186,91 @@ export default function App() {
     }
   }
 
+  async function callAI(systemPrompt, userMsg, mid, key) {
+    let text = "";
+    if (mid === "gemini") {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ parts: [{ text: userMsg }] }],
+          generationConfig: { temperature: 0.7, maxOutputTokens: 8192, responseMimeType: "application/json" }
+        })
+      });
+      const d = await res.json();
+      if (d.error) throw new Error(d.error.message || "Gemini API error");
+      text = d.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    } else if (mid === "openai") {
+      const res = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${key}` },
+        body: JSON.stringify({
+          model: "gpt-4o", max_tokens: 8192,
+          response_format: { type: "json_object" },
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userMsg }
+          ]
+        })
+      });
+      const d = await res.json();
+      if (d.error) throw new Error(d.error.message || "OpenAI API error");
+      text = d.choices?.[0]?.message?.content || "";
+    } else if (mid === "claude") {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": key,
+          "anthropic-version": "2023-06-01",
+          "anthropic-dangerous-direct-browser-access": "true"
+        },
+        body: JSON.stringify({
+          model: "claude-sonnet-4-20250514", max_tokens: 8192,
+          system: systemPrompt,
+          messages: [{ role: "user", content: userMsg }]
+        })
+      });
+      const d = await res.json();
+      if (d.error) throw new Error(d.error.message || "Claude API error");
+      text = d.content?.find(b => b.type === "text")?.text || "";
+    }
+    if (!text) throw new Error("No response received from the AI model.");
+    const cleaned = text.replace(/```json\s*|```\s*/g, "").trim();
+    return JSON.parse(cleaned);
+  }
+
+  async function handleDeepenLayer(layerId) {
+    const layer = LAYERS.find(l => l.id === layerId);
+    if (!layer || !blueprint?.layers?.[layerId]) return;
+
+    const prompt = buildDeepenPrompt({
+      layerId,
+      layerName: layer.full,
+      projectName: project.name,
+      projectDesc: project.desc,
+      originalData: blueprint.layers[layerId],
+      userAnswers: answers,
+      skillLevel: config?.skillLevel,
+      techStack: config?.techStack,
+      aiTool: { name: config?.aiToolName },
+    });
+
+    const userMsg = `Deepen the ${layer.full} for project "${project.name}". Use the developer's answers to generate hyper-specific, second-pass guidance. Respond ONLY with valid JSON.`;
+
+    const parsed = await callAI(prompt, userMsg, modelId, apiKey);
+
+    // Merge deepened layer into blueprint
+    setBlueprint(prev => ({
+      ...prev,
+      layers: {
+        ...prev.layers,
+        [layerId]: { ...prev.layers[layerId], ...parsed, _deepened: true },
+      },
+    }));
+  }
+
   return (
     <div style={{ minHeight: "100vh", background: "#0A0A0F", color: "#E8E8F0" }}>
       <style>{`
@@ -257,6 +342,7 @@ export default function App() {
             onNote={(lid, v) => setNotes(p => ({ ...p, [lid]: v }))}
             answers={answers}
             onAnswer={(key, v) => setAnswers(p => ({ ...p, [key]: v }))}
+            onDeepenLayer={handleDeepenLayer}
           />
         )}
       </div>
