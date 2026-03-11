@@ -144,7 +144,7 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
   }, [checked, answers, blueprint, overallHealth, addToast]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleExport() {
-    const md = exportMarkdown(name, blueprint, checked, notes, answers, LAYERS);
+    const md = exportMarkdown(name, blueprint, checked, notes, answers, LAYERS, getLayerHealth);
     downloadFile(md, `${name.replace(/[^a-zA-Z0-9]/g, "-").toLowerCase()}-blueprint.md`);
   }
 
