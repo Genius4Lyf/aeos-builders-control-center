@@ -4,6 +4,7 @@ import { rgb, exportMarkdown, downloadFile } from "../utils";
 import { ProgressRing } from "./ui";
 import LayerPanel from "./LayerPanel";
 import ErrorLab from "./ErrorLab";
+import BirdEyeView from "./BirdEyeView";
 
 export default function Dashboard({ name, blueprint, config, onReset, checked, onToggle, notes, onNote, answers, onAnswer, onDeepenLayer, modelId, apiKey }) {
   const [activeView, setActiveView] = useState("layers"); // layers | errorlab
@@ -194,6 +195,9 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
           <button onClick={() => setGuidedMode(!guidedMode)} style={{ padding: "7px 14px", background: guidedMode ? "rgba(126,232,162,0.1)" : "rgba(255,255,255,0.05)", border: `1px solid ${guidedMode ? "rgba(126,232,162,0.3)" : "rgba(255,255,255,0.08)"}`, borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: guidedMode ? "#7EE8A2" : "rgba(255,255,255,0.4)", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
             {guidedMode ? "GUIDED" : "ALL"}
           </button>
+          <button onClick={() => setActiveView(activeView === "birdseye" ? "layers" : "birdseye")} style={{ padding: "7px 14px", background: activeView === "birdseye" ? "rgba(79,196,207,0.1)" : "rgba(255,255,255,0.05)", border: `1px solid ${activeView === "birdseye" ? "rgba(79,196,207,0.3)" : "rgba(255,255,255,0.08)"}`, borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: activeView === "birdseye" ? "#4FC4CF" : "rgba(255,255,255,0.4)", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
+            MAP
+          </button>
           <button onClick={handleExport} style={{ padding: "7px 14px", background: "rgba(232,197,71,0.08)", border: "1px solid rgba(232,197,71,0.2)", borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "#E8C547", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
             EXPORT
           </button>
@@ -314,6 +318,15 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                 apiKey={apiKey}
               />
             )}
+
+            {activeView === "birdseye" && (
+              <BirdEyeView
+                blueprint={blueprint}
+                getLayerHealth={getLayerHealth}
+                getHealthColor={getHealthColor}
+                onSelectLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
+              />
+            )}
           </div>
         </div>
       ) : (
@@ -357,6 +370,16 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                   color: activeView === "layers" ? "#E8C547" : "rgba(255,255,255,0.3)",
                 }}>
                 LAYERS
+              </button>
+              <button onClick={() => setActiveView("birdseye")}
+                style={{
+                  flex: 1, padding: "8px", borderRadius: 6, cursor: "pointer",
+                  background: activeView === "birdseye" ? "rgba(79,196,207,0.1)" : "rgba(255,255,255,0.03)",
+                  border: `1px solid ${activeView === "birdseye" ? "rgba(79,196,207,0.3)" : "rgba(255,255,255,0.06)"}`,
+                  fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
+                  color: activeView === "birdseye" ? "#4FC4CF" : "rgba(255,255,255,0.3)",
+                }}>
+                MAP
               </button>
               <button onClick={() => setActiveView("errorlab")}
                 style={{
@@ -439,6 +462,15 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                 )}
                 {layer && <LayerPanel layer={layer} data={data} checked={checked} onToggle={onToggle} notes={notes} onNote={onNote} answers={answers} onAnswer={onAnswer} onDeepenLayer={onDeepenLayer} projectName={name} aiToolName={config?.aiToolName} onNavigateLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }} />}
               </>
+            )}
+
+            {activeView === "birdseye" && (
+              <BirdEyeView
+                blueprint={blueprint}
+                getLayerHealth={getLayerHealth}
+                getHealthColor={getHealthColor}
+                onSelectLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
+              />
             )}
 
             {activeView === "errorlab" && (
