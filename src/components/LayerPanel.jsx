@@ -3,6 +3,50 @@ import { rgb } from "../utils";
 import { LAYERS, LAYER_CONNECTIONS } from "../constants";
 import { CopyButton, ProgressRing, WhyToggle, SeverityBadge, PriorityBadge, PromptBridgeButton, ChecklistBridgeButton } from "./ui";
 
+const NOTE_TEMPLATES = {
+  intent: [
+    { label: "Problem Statement", icon: "◎", content: "## Problem Statement\n\nWho is this for:\nWhat problem they face:\nHow they solve it today:\nWhy that's not good enough:\n\n## Success Metrics\n\n- [ ] Metric 1:\n- [ ] Metric 2:\n\n## Non-Goals\n\n- " },
+    { label: "User Stories", icon: "👤", content: "## User Stories\n\nAs a [type of user], I want [goal] so that [reason].\n\n1. \n2. \n3. \n\n## Acceptance Criteria\n\n- [ ] \n- [ ] " },
+    { label: "Decisions Log", icon: "📋", content: "## Key Decisions\n\n| Decision | Reasoning | Date |\n|----------|-----------|------|\n| | | |\n\n## Open Questions\n\n1. \n2. " },
+  ],
+  architecture: [
+    { label: "System Design", icon: "⬡", content: "## System Overview\n\nArchitecture style:\nKey components:\n\n## Component Map\n\n- Frontend:\n- Backend:\n- Database:\n- External services:\n\n## API Design\n\nEndpoints:\n- \n\n## Trade-offs\n\n| Choice | Pros | Cons |\n|--------|------|------|\n| | | |" },
+    { label: "ADR", icon: "📄", content: "## Architecture Decision Record\n\n**Title:**\n**Status:** Proposed / Accepted / Deprecated\n**Date:**\n\n### Context\n\n\n### Decision\n\n\n### Consequences\n\nPositive:\n- \n\nNegative:\n- \n\n### Alternatives Considered\n\n1. " },
+  ],
+  data: [
+    { label: "Data Model", icon: "⬭", content: "## Core Entities\n\n### Entity 1\n- Field:\n- Field:\n- Relationships:\n\n### Entity 2\n- Field:\n- Relationships:\n\n## Data Flow\n\nInput → Processing → Storage → Output\n\n## Sensitive Data\n\n- PII fields:\n- Encryption needs:\n- Retention policy:" },
+    { label: "Schema Notes", icon: "📋", content: "## Schema Decisions\n\n| Table/Collection | Key Fields | Notes |\n|-----------------|------------|-------|\n| | | |\n\n## Migrations Plan\n\n1. \n\n## Data Validation Rules\n\n- " },
+  ],
+  documentation: [
+    { label: "Doc Plan", icon: "▤", content: "## Documentation Plan\n\n### Must Have\n- [ ] README with setup instructions\n- [ ] API documentation\n- [ ] Environment variables guide\n\n### Should Have\n- [ ] Architecture diagram\n- [ ] Contributing guide\n- [ ] Changelog\n\n### Nice to Have\n- [ ] Video walkthrough\n- [ ] FAQ\n\n## Doc Tooling\n\nGenerator:\nHosting:" },
+  ],
+  tooling: [
+    { label: "Dev Setup", icon: "⚙", content: "## Development Environment\n\nNode version:\nPackage manager:\nEditor:\n\n## Linting & Formatting\n\n- ESLint config:\n- Prettier config:\n- Pre-commit hooks:\n\n## Dev Scripts\n\n| Command | Purpose |\n|---------|--------|\n| npm run dev | |\n| npm run build | |\n| npm run test | |\n| npm run lint | |" },
+  ],
+  ai_workflow: [
+    { label: "AI Workflow", icon: "✦", content: "## AI Tool Setup\n\nPrimary tool:\nConfig file location:\n\n## Prompt Patterns That Work\n\n1. \n2. \n\n## Things AI Gets Wrong\n\n- \n\n## Review Checklist for AI Code\n\n- [ ] Logic is correct\n- [ ] No hardcoded secrets\n- [ ] Error handling exists\n- [ ] Types are accurate\n- [ ] Tests cover the change" },
+  ],
+  build: [
+    { label: "Sprint Plan", icon: "◈", content: "## Current Sprint\n\n**Goal:**\n**Duration:**\n\n### Tasks\n- [ ] P0:\n- [ ] P0:\n- [ ] P1:\n- [ ] P2:\n\n### Definition of Done\n- [ ] Code reviewed\n- [ ] Tests passing\n- [ ] Docs updated\n- [ ] No lint errors\n\n## Blockers\n\n- " },
+  ],
+  testing: [
+    { label: "Test Strategy", icon: "⬔", content: "## Test Strategy\n\n### Unit Tests\n- Coverage target: %\n- Key modules to test:\n\n### Integration Tests\n- API endpoints:\n- Database queries:\n\n### E2E Tests\n- Critical user flows:\n  1. \n  2. \n\n## Test Data\n\nFixtures location:\nSeeding strategy:\n\n## Known Gaps\n\n- " },
+  ],
+  security: [
+    { label: "Security Audit", icon: "⛨", content: "## Security Checklist\n\n### Authentication\n- [ ] Auth method:\n- [ ] Token storage:\n- [ ] Session management:\n\n### Data Protection\n- [ ] Encryption at rest:\n- [ ] Encryption in transit:\n- [ ] PII handling:\n\n### OWASP Top 10\n- [ ] Injection prevention\n- [ ] Broken auth\n- [ ] XSS protection\n- [ ] CSRF tokens\n\n## Secrets Management\n\nWhere stored:\nRotation policy:" },
+  ],
+  deployment: [
+    { label: "Deploy Checklist", icon: "▲", content: "## Deployment Setup\n\nPlatform:\nCI/CD tool:\nDeploy trigger:\n\n## Environments\n\n| Env | URL | Branch | Purpose |\n|-----|-----|--------|---------|\n| Dev | | | |\n| Staging | | | |\n| Production | | | |\n\n## Pre-Deploy Checklist\n\n- [ ] Tests pass\n- [ ] Env vars set\n- [ ] Migrations run\n- [ ] Rollback plan ready\n\n## Rollback Plan\n\n1. " },
+  ],
+  scale: [
+    { label: "Scale Plan", icon: "◬", content: "## Current Bottlenecks\n\n1. \n2. \n\n## Monitoring\n\n- APM tool:\n- Alerts set for:\n- Dashboard URL:\n\n## Scaling Strategy\n\n### Short-term (now)\n- \n\n### Medium-term (3 months)\n- \n\n### Long-term (1 year)\n- \n\n## Performance Targets\n\n| Metric | Current | Target |\n|--------|---------|--------|\n| Response time | | |\n| Throughput | | |\n| Error rate | | |" },
+  ],
+  _default: [
+    { label: "Decisions Log", icon: "📋", content: "## Key Decisions\n\n| Decision | Reasoning | Date |\n|----------|-----------|------|\n| | | |\n\n## Open Questions\n\n1. \n2. \n\n## Blockers\n\n- \n\n## Action Items\n\n- [ ] \n- [ ] " },
+    { label: "Free Notes", icon: "✎", content: "## Notes\n\n\n\n## Questions to Research\n\n1. \n\n## Links & References\n\n- " },
+  ],
+};
+
 export default function LayerPanel({ layer, data, checked, onToggle, notes, onNote, answers, onAnswer, onDeepenLayer, projectName, aiToolName, onNavigateLayer }) {
   const [tab, setTab] = useState("questions");
   const [deepening, setDeepening] = useState(false);
@@ -337,9 +381,32 @@ export default function LayerPanel({ layer, data, checked, onToggle, notes, onNo
 
         {/* Notes */}
         {tab === "notes" && (
-          <textarea value={notes[layer.id] || ""} onChange={e => onNote(layer.id, e.target.value)}
-            placeholder={`Capture your decisions, blockers, and context for the ${layer.full}...\n\nThis is your engineering journal.`}
-            style={{ width: "100%", boxSizing: "border-box", minHeight: 240, background: "rgba(255,255,255,0.04)", border: `1px solid rgba(${rgb(layer.color)},0.2)`, borderRadius: 10, padding: "14px 16px", resize: "vertical", fontFamily: "JetBrains Mono,monospace", fontSize: 13, color: "rgba(255,255,255,0.8)", lineHeight: 1.7, outline: "none" }} />
+          <>
+            {!notes[layer.id]?.trim() && (
+              <div style={{ marginBottom: 12 }}>
+                <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.2)", letterSpacing: 2, marginBottom: 8 }}>START FROM A TEMPLATE</div>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {(NOTE_TEMPLATES[layer.id] || NOTE_TEMPLATES._default).map((tpl, i) => (
+                    <button
+                      key={i}
+                      onClick={() => onNote(layer.id, tpl.content)}
+                      style={{
+                        padding: "6px 12px", borderRadius: 7, cursor: "pointer",
+                        background: `rgba(${rgb(layer.color)},0.06)`, border: `1px solid rgba(${rgb(layer.color)},0.15)`,
+                        fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: layer.color,
+                        transition: "all 0.2s", display: "flex", alignItems: "center", gap: 6,
+                      }}
+                    >
+                      <span style={{ fontSize: 11 }}>{tpl.icon}</span> {tpl.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <textarea value={notes[layer.id] || ""} onChange={e => onNote(layer.id, e.target.value)}
+              placeholder={`Capture your decisions, blockers, and context for the ${layer.full}...\n\nThis is your engineering journal.`}
+              style={{ width: "100%", boxSizing: "border-box", minHeight: 240, background: "rgba(255,255,255,0.04)", border: `1px solid rgba(${rgb(layer.color)},0.2)`, borderRadius: 10, padding: "14px 16px", resize: "vertical", fontFamily: "JetBrains Mono,monospace", fontSize: 13, color: "rgba(255,255,255,0.8)", lineHeight: 1.7, outline: "none" }} />
+          </>
         )}
       </div>
 
