@@ -302,6 +302,23 @@ export default function App() {
           .dashboard-sidebar.open{left:0!important}
           .sidebar-backdrop{display:block!important}
           .dashboard-main{padding:16px!important}
+          .topbar-inner{flex-direction:column!important;gap:10px!important;align-items:stretch!important}
+          .topbar-stats{justify-content:space-between!important}
+          .topbar-actions{justify-content:flex-end!important}
+          .birdseye-grid{grid-template-columns:1fr!important;gap:16px!important}
+          .birdseye-stats{gap:8px!important}
+          .birdseye-stats>div{flex:1!important;min-width:0!important;padding:10px 12px!important}
+          .birdseye-stats>div>div:first-child{font-size:14px!important}
+          .birdseye-legend{gap:10px!important}
+          .birdseye-conn-row{flex-direction:column!important;gap:4px!important}
+          .birdseye-conn-row>span:last-child{padding-left:16px!important}
+          .guided-trail{padding:12px 16px 8px!important}
+        }
+        @media(max-width:480px){
+          .birdseye-header{font-size:18px!important}
+          .birdseye-card{padding:10px 12px!important}
+          .birdseye-card-tag{display:none!important}
+          .topbar-stats .topbar-progress-bar{display:none!important}
         }
       `}</style>
 

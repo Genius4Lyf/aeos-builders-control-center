@@ -154,7 +154,7 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       {/* Topbar */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 24px", borderBottom: "1px solid rgba(255,255,255,0.06)", background: "rgba(10,10,15,0.92)", backdropFilter: "blur(20px)", position: "sticky", top: 0, zIndex: 100, gap: 12, flexWrap: "wrap" }}>
+      <div className="topbar-inner" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 24px", borderBottom: "1px solid rgba(255,255,255,0.06)", background: "rgba(10,10,15,0.92)", backdropFilter: "blur(20px)", position: "sticky", top: 0, zIndex: 100, gap: 12, flexWrap: "wrap" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <button onClick={() => setSidebarOpen(!sidebarOpen)} className="sidebar-toggle" style={{ display: "none", width: 36, height: 36, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, color: "#fff", fontSize: 18, cursor: "pointer", alignItems: "center", justifyContent: "center" }}>
             {sidebarOpen ? "✕" : "☰"}
@@ -167,7 +167,7 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
         </div>
 
         {/* Maturity + Health + Progress */}
-        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+        <div className="topbar-stats" style={{ display: "flex", alignItems: "center", gap: 16 }}>
           {blueprint.maturityScore != null && (
             <div style={{ textAlign: "center" }}>
               <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 14, fontWeight: 500, color: blueprint.maturityScore > 60 ? "#7EE8A2" : blueprint.maturityScore > 30 ? "#FFB347" : "#FF5A5A" }}>
@@ -186,12 +186,12 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
             <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 16, fontWeight: 500, color: "#E8C547" }}>{overall}%</div>
             <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.2)", letterSpacing: 2 }}>{doneT}/{totalT} TASKS</div>
           </div>
-          <div style={{ width: 80, height: 4, background: "rgba(255,255,255,0.07)", borderRadius: 2 }}>
+          <div className="topbar-progress-bar" style={{ width: 80, height: 4, background: "rgba(255,255,255,0.07)", borderRadius: 2 }}>
             <div style={{ width: `${overall}%`, height: "100%", background: "linear-gradient(90deg,#E8C547,#FF8A65)", borderRadius: 2, transition: "width 0.6s ease", boxShadow: "0 0 10px rgba(232,197,71,0.4)" }} />
           </div>
         </div>
 
-        <div style={{ display: "flex", gap: 6 }}>
+        <div className="topbar-actions" style={{ display: "flex", gap: 6 }}>
           <button onClick={() => setGuidedMode(!guidedMode)} style={{ padding: "7px 14px", background: guidedMode ? "rgba(126,232,162,0.1)" : "rgba(255,255,255,0.05)", border: `1px solid ${guidedMode ? "rgba(126,232,162,0.3)" : "rgba(255,255,255,0.08)"}`, borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: guidedMode ? "#7EE8A2" : "rgba(255,255,255,0.4)", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
             {guidedMode ? "GUIDED" : "ALL"}
           </button>
@@ -211,7 +211,7 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
         /* ─── GUIDED MODE ─── */
         <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}>
           {/* Progress Trail */}
-          <div style={{ padding: "16px 24px 12px", borderBottom: "1px solid rgba(255,255,255,0.05)", overflowX: "auto" }}>
+          <div className="guided-trail" style={{ padding: "16px 24px 12px", borderBottom: "1px solid rgba(255,255,255,0.05)", overflowX: "auto" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 4, minWidth: "max-content" }}>
               {guidedPath.map((lid, i) => {
                 const l = LAYERS.find(x => x.id === lid);

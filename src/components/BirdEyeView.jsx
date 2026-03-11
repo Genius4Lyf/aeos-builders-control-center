@@ -37,7 +37,7 @@ export default function BirdEyeView({ blueprint, getLayerHealth, getHealthColor,
     <div style={{ animation: "fadeUp 0.3s ease both" }}>
       {/* Header */}
       <div style={{ marginBottom: 28 }}>
-        <div style={{ fontFamily: "Syne,sans-serif", fontSize: 22, fontWeight: 800, color: "#fff", marginBottom: 6 }}>
+        <div className="birdseye-header" style={{ fontFamily: "Syne,sans-serif", fontSize: 22, fontWeight: 800, color: "#fff", marginBottom: 6 }}>
           Bird's Eye View
         </div>
         <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.35)", lineHeight: 1.7 }}>
@@ -46,7 +46,7 @@ export default function BirdEyeView({ blueprint, getLayerHealth, getHealthColor,
       </div>
 
       {/* Stats Bar */}
-      <div style={{ display: "flex", gap: 16, marginBottom: 28, flexWrap: "wrap" }}>
+      <div className="birdseye-stats" style={{ display: "flex", gap: 16, marginBottom: 28, flexWrap: "wrap" }}>
         {[
           { label: "HEALTH", value: `${overallHealth}%`, color: getHealthColor(overallHealth) },
           { label: "QUESTIONS", value: `${totalAnswered}/${totalQuestions}`, color: totalAnswered === totalQuestions && totalQuestions > 0 ? "#7EE8A2" : "#E8C547" },
@@ -61,7 +61,7 @@ export default function BirdEyeView({ blueprint, getLayerHealth, getHealthColor,
       </div>
 
       {/* Phase Columns */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 20 }}>
+      <div className="birdseye-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 20 }}>
         {PHASES.map(phase => {
           const phaseLayers = LAYERS.filter(l => l.phase === phase.id);
           const phaseHealth = Math.round(phaseLayers.reduce((s, l) => s + getLayerHealth(l.id).score, 0) / phaseLayers.length);
@@ -94,6 +94,7 @@ export default function BirdEyeView({ blueprint, getLayerHealth, getHealthColor,
                   return (
                     <button
                       key={l.id}
+                      className="birdseye-card"
                       onClick={() => onSelectLayer(l.id)}
                       onMouseEnter={() => setHoveredLayer(l.id)}
                       onMouseLeave={() => setHoveredLayer(null)}
@@ -128,7 +129,7 @@ export default function BirdEyeView({ blueprint, getLayerHealth, getHealthColor,
                           <div style={{ fontFamily: "Syne,sans-serif", fontSize: 13, fontWeight: 700, color: isHovered ? l.color : "#fff", transition: "color 0.2s" }}>
                             {l.name}
                           </div>
-                          <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.2)", letterSpacing: 1 }}>
+                          <div className="birdseye-card-tag" style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.2)", letterSpacing: 1 }}>
                             {l.num} {l.tag}
                           </div>
                         </div>
@@ -192,7 +193,7 @@ export default function BirdEyeView({ blueprint, getLayerHealth, getHealthColor,
               const target = LAYERS.find(l => l.id === conn.target);
               if (!target) return null;
               return (
-                <div key={conn.target} style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <div key={conn.target} className="birdseye-conn-row" style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <div style={{ width: 6, height: 6, borderRadius: "50%", background: target.color, flexShrink: 0 }} />
                   <span style={{ fontFamily: "Syne,sans-serif", fontSize: 11, fontWeight: 700, color: target.color, minWidth: 80 }}>{target.name}</span>
                   <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.35)", lineHeight: 1.5 }}>{conn.reason}</span>
@@ -207,7 +208,7 @@ export default function BirdEyeView({ blueprint, getLayerHealth, getHealthColor,
       )}
 
       {/* Legend */}
-      <div style={{ marginTop: 24, padding: "12px 16px", background: "rgba(255,255,255,0.02)", borderRadius: 10, display: "flex", gap: 20, flexWrap: "wrap", alignItems: "center" }}>
+      <div className="birdseye-legend" style={{ marginTop: 24, padding: "12px 16px", background: "rgba(255,255,255,0.02)", borderRadius: 10, display: "flex", gap: 20, flexWrap: "wrap", alignItems: "center" }}>
         <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.15)", letterSpacing: 2 }}>HEALTH</div>
         {[
           { color: "#7EE8A2", label: "75%+" },
