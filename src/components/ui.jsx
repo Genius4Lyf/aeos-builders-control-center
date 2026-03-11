@@ -150,6 +150,48 @@ Be specific to my project and my answer — no generic advice.`;
   );
 }
 
+// ─── Checklist Bridge Button ──────────────────────────────────────
+// Turns a checklist task into a ready-to-paste prompt for the user's AI tool
+
+export function ChecklistBridgeButton({ task, why, layerName, projectName, aiToolName, color }) {
+  const [copied, setCopied] = useState(false);
+
+  function buildPrompt() {
+    const whyContext = why ? `\n\nWhy this matters: "${why}"` : "";
+    return `I'm working on "${projectName}" and completing the ${layerName} checklist. I'm using ${aiToolName || "an AI coding tool"} to build this.
+
+Task: "${task}"${whyContext}
+
+Help me complete this task. Give me:
+1. Step-by-step instructions specific to my project
+2. The exact code, config, or commands I need to run
+3. How to verify it's done correctly
+4. Common mistakes to avoid for this specific task
+
+Be concrete — give me copy-pasteable output, not theory.`;
+  }
+
+  function copy(e) {
+    e.stopPropagation();
+    navigator.clipboard.writeText(buildPrompt()).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  }
+
+  return (
+    <button onClick={copy} title="Copy as AI prompt" style={{
+      padding: "3px 8px", background: copied ? `rgba(${rgb(color)},0.2)` : "rgba(255,255,255,0.04)",
+      border: `1px solid ${copied ? color : "rgba(255,255,255,0.08)"}`,
+      borderRadius: 5, fontFamily: "JetBrains Mono,monospace", fontSize: 8,
+      color: copied ? color : "rgba(255,255,255,0.3)", cursor: "pointer",
+      transition: "all 0.2s", letterSpacing: 1, flexShrink: 0, whiteSpace: "nowrap",
+    }}>
+      {copied ? "✓ COPIED" : "✦ ASK AI"}
+    </button>
+  );
+}
+
 // ─── Severity Badge ────────────────────────────────────────────────
 
 export function SeverityBadge({ severity }) {

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { rgb } from "../utils";
-import { CopyButton, ProgressRing, WhyToggle, SeverityBadge, PriorityBadge, PromptBridgeButton } from "./ui";
+import { CopyButton, ProgressRing, WhyToggle, SeverityBadge, PriorityBadge, PromptBridgeButton, ChecklistBridgeButton } from "./ui";
 
 export default function LayerPanel({ layer, data, checked, onToggle, notes, onNote, answers, onAnswer, onDeepenLayer, projectName, aiToolName }) {
   const [tab, setTab] = useState("questions");
@@ -235,7 +235,8 @@ export default function LayerPanel({ layer, data, checked, onToggle, notes, onNo
                 <div style={{ flex: 1 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     {item.priority && <PriorityBadge priority={item.priority} />}
-                    <span>{item.text}</span>
+                    <span style={{ flex: 1 }}>{item.text}</span>
+                    {viewMode === "current" && !isDone && <ChecklistBridgeButton task={item.text} why={item.why} layerName={layer.full} projectName={projectName} aiToolName={aiToolName} color={layer.color} />}
                   </div>
                 </div>
               </div>
