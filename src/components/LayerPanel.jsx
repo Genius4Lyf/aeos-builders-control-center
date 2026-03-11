@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { rgb } from "../utils";
+import { LAYERS, LAYER_CONNECTIONS } from "../constants";
 import { CopyButton, ProgressRing, WhyToggle, SeverityBadge, PriorityBadge, PromptBridgeButton, ChecklistBridgeButton } from "./ui";
 
-export default function LayerPanel({ layer, data, checked, onToggle, notes, onNote, answers, onAnswer, onDeepenLayer, projectName, aiToolName }) {
+export default function LayerPanel({ layer, data, checked, onToggle, notes, onNote, answers, onAnswer, onDeepenLayer, projectName, aiToolName, onNavigateLayer }) {
   const [tab, setTab] = useState("questions");
   const [deepening, setDeepening] = useState(false);
   const [deepenError, setDeepenError] = useState(null);
@@ -341,6 +342,39 @@ export default function LayerPanel({ layer, data, checked, onToggle, notes, onNo
             style={{ width: "100%", boxSizing: "border-box", minHeight: 240, background: "rgba(255,255,255,0.04)", border: `1px solid rgba(${rgb(layer.color)},0.2)`, borderRadius: 10, padding: "14px 16px", resize: "vertical", fontFamily: "JetBrains Mono,monospace", fontSize: 13, color: "rgba(255,255,255,0.8)", lineHeight: 1.7, outline: "none" }} />
         )}
       </div>
+
+      {/* Layer Connections */}
+      {LAYER_CONNECTIONS[layer.id]?.length > 0 && (
+        <div style={{ padding: "14px 24px 16px", borderTop: "1px solid rgba(255,255,255,0.04)", background: "rgba(255,255,255,0.01)" }}>
+          <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.2)", letterSpacing: 2, marginBottom: 10 }}>CONNECTED LAYERS</div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {LAYER_CONNECTIONS[layer.id].map(conn => {
+              const target = LAYERS.find(l => l.id === conn.target);
+              if (!target) return null;
+              return (
+                <button
+                  key={conn.target}
+                  onClick={() => onNavigateLayer && onNavigateLayer(conn.target)}
+                  title={conn.reason}
+                  style={{
+                    padding: "8px 12px", borderRadius: 8, cursor: onNavigateLayer ? "pointer" : "default",
+                    background: "rgba(255,255,255,0.03)", border: `1px solid rgba(${rgb(target.color)},0.15)`,
+                    transition: "all 0.2s", display: "flex", alignItems: "center", gap: 8, maxWidth: 320,
+                  }}
+                  onMouseEnter={e => { e.currentTarget.style.borderColor = `rgba(${rgb(target.color)},0.4)`; e.currentTarget.style.background = `rgba(${rgb(target.color)},0.06)`; }}
+                  onMouseLeave={e => { e.currentTarget.style.borderColor = `rgba(${rgb(target.color)},0.15)`; e.currentTarget.style.background = "rgba(255,255,255,0.03)"; }}
+                >
+                  <span style={{ fontSize: 14, flexShrink: 0 }}>{target.icon}</span>
+                  <div style={{ textAlign: "left", minWidth: 0 }}>
+                    <div style={{ fontFamily: "Syne,sans-serif", fontSize: 11, fontWeight: 700, color: target.color }}>{target.name}</div>
+                    <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.3)", lineHeight: 1.4, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{conn.reason}</div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

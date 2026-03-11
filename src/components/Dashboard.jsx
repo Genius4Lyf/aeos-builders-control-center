@@ -192,7 +192,7 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                     {layer.desc} Start by answering the questions, then work through the checklist.
                   </div>
                 )}
-                {layer && <LayerPanel layer={layer} data={data} checked={checked} onToggle={onToggle} notes={notes} onNote={onNote} answers={answers} onAnswer={onAnswer} onDeepenLayer={onDeepenLayer} projectName={name} aiToolName={config?.aiToolName} />}
+                {layer && <LayerPanel layer={layer} data={data} checked={checked} onToggle={onToggle} notes={notes} onNote={onNote} answers={answers} onAnswer={onAnswer} onDeepenLayer={onDeepenLayer} projectName={name} aiToolName={config?.aiToolName} onNavigateLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }} />}
 
                 {/* Prev/Next Navigation */}
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 20, gap: 12 }}>
@@ -374,7 +374,7 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                     <span style={{ color: "#E8C547", marginRight: 10, fontSize: 10, letterSpacing: 2 }}>AEOS</span>{blueprint.projectSummary}
                   </div>
                 )}
-                {layer && <LayerPanel layer={layer} data={data} checked={checked} onToggle={onToggle} notes={notes} onNote={onNote} answers={answers} onAnswer={onAnswer} onDeepenLayer={onDeepenLayer} projectName={name} aiToolName={config?.aiToolName} />}
+                {layer && <LayerPanel layer={layer} data={data} checked={checked} onToggle={onToggle} notes={notes} onNote={onNote} answers={answers} onAnswer={onAnswer} onDeepenLayer={onDeepenLayer} projectName={name} aiToolName={config?.aiToolName} onNavigateLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }} />}
               </>
             )}
 

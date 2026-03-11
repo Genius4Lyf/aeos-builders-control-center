@@ -26,6 +26,67 @@ export const LAYERS = [
   { id: "scale", num: "11", name: "Scale", full: "Scale Layer", icon: "◬", color: "#FF8A65", desc: "Will it survive success?", tag: "OBSERVE → OPTIMIZE → OPERATE", phase: "ship" },
 ];
 
+// ─── Layer Connections ─────────────────────────────────────────────
+// Maps each layer to related layers and WHY they're connected
+
+export const LAYER_CONNECTIONS = {
+  intent: [
+    { target: "architecture", reason: "Your intent decisions shape your system design" },
+    { target: "data", reason: "User goals define what data you need to capture" },
+    { target: "testing", reason: "Success metrics from intent become your acceptance tests" },
+  ],
+  architecture: [
+    { target: "data", reason: "System structure determines how data flows and is stored" },
+    { target: "security", reason: "Architectural choices create or prevent security vulnerabilities" },
+    { target: "scale", reason: "Architecture decisions are the #1 factor in scalability" },
+    { target: "deployment", reason: "System design dictates your deployment strategy" },
+  ],
+  data: [
+    { target: "security", reason: "Data types determine encryption, PII handling, and compliance needs" },
+    { target: "testing", reason: "Data schemas need validation tests and edge case coverage" },
+    { target: "architecture", reason: "Data volume and access patterns affect architecture choices" },
+  ],
+  documentation: [
+    { target: "ai_workflow", reason: "Good docs make AI tools generate better code for your project" },
+    { target: "build", reason: "Documentation standards affect code review and shipping velocity" },
+  ],
+  tooling: [
+    { target: "ai_workflow", reason: "Your dev environment setup affects how AI tools integrate" },
+    { target: "build", reason: "Linting and formatting rules feed into your CI pipeline" },
+    { target: "testing", reason: "Test tooling setup determines what kinds of tests you can run" },
+  ],
+  ai_workflow: [
+    { target: "tooling", reason: "AI tool config depends on your project's tooling setup" },
+    { target: "testing", reason: "AI-generated code needs extra testing scrutiny" },
+    { target: "security", reason: "AI tools can introduce security blind spots — review what they generate" },
+  ],
+  build: [
+    { target: "testing", reason: "Your definition-of-done should include test requirements" },
+    { target: "deployment", reason: "Sprint cadence and CI feed directly into deploy pipelines" },
+    { target: "documentation", reason: "Shipping process should include doc updates" },
+  ],
+  testing: [
+    { target: "security", reason: "Security tests are a critical subset of your test strategy" },
+    { target: "deployment", reason: "Test gates determine what gets deployed" },
+    { target: "build", reason: "Test coverage requirements shape your build process" },
+  ],
+  security: [
+    { target: "data", reason: "Security controls must match your data sensitivity levels" },
+    { target: "deployment", reason: "Security scanning should be part of your deploy pipeline" },
+    { target: "architecture", reason: "Security findings may require architectural changes" },
+  ],
+  deployment: [
+    { target: "scale", reason: "Deployment infrastructure becomes your scaling foundation" },
+    { target: "testing", reason: "Deployment needs smoke tests and rollback verification" },
+    { target: "security", reason: "Deploy pipelines need secrets management and access controls" },
+  ],
+  scale: [
+    { target: "architecture", reason: "Scaling limits often trace back to architectural decisions" },
+    { target: "data", reason: "Data growth patterns drive scaling requirements" },
+    { target: "deployment", reason: "Scaling strategy affects infrastructure and deploy configuration" },
+  ],
+};
+
 // ─── AI Models (for blueprint generation) ──────────────────────────
 
 export const MODELS = [
