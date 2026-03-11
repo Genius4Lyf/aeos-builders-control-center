@@ -1,11 +1,12 @@
 import { useState } from "react";
+import { LAYERS } from "../constants";
 import { rgb } from "../utils";
 import { CopyButton } from "./ui";
 import { buildErrorPrompt } from "../prompts";
 
 const COLOR = "#FF8A65";
 
-export default function ErrorLab({ projectName, techStack, skillLevel, modelId, apiKey }) {
+export default function ErrorLab({ projectName, techStack, skillLevel, modelId, apiKey, onNavigateLayer }) {
   const [errorInput, setErrorInput] = useState("");
   const [analysis, setAnalysis] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -77,7 +78,7 @@ export default function ErrorLab({ projectName, techStack, skillLevel, modelId, 
       setViewMode("result");
 
       // Save to history
-      const entry = { id: Date.now(), error: errorInput.trim().slice(0, 200), concept: parsed.concept?.name, timestamp: new Date().toISOString() };
+      const entry = { id: Date.now(), error: errorInput.trim().slice(0, 200), concept: parsed.concept?.name, relatedLayers: parsed.relatedLayers?.map(rl => rl.layerId).filter(Boolean) || [], timestamp: new Date().toISOString() };
       const newHistory = [entry, ...history].slice(0, 50);
       setHistory(newHistory);
       try { localStorage.setItem("aeos_error_history", JSON.stringify(newHistory)); } catch { /* quota */ }
@@ -203,6 +204,46 @@ export default function ErrorLab({ projectName, techStack, skillLevel, modelId, 
             </div>
           )}
 
+          {/* Related Layers */}
+          {analysis.relatedLayers?.length > 0 && onNavigateLayer && (
+            <Section title="RELATED ENGINEERING LAYERS" color="#4FC4CF" icon="⬡">
+              <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.35)", marginBottom: 12, lineHeight: 1.6 }}>
+                This error connects to these layers in your blueprint. Review them to prevent similar issues.
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                {analysis.relatedLayers.map(rl => {
+                  const layer = LAYERS.find(l => l.id === rl.layerId);
+                  if (!layer) return null;
+                  return (
+                    <button
+                      key={rl.layerId}
+                      onClick={() => onNavigateLayer(rl.layerId)}
+                      style={{
+                        display: "flex", alignItems: "center", gap: 12, padding: "10px 14px",
+                        background: `rgba(${rgb(layer.color)},0.06)`, border: `1px solid rgba(${rgb(layer.color)},0.18)`,
+                        borderRadius: 10, cursor: "pointer", textAlign: "left", transition: "all 0.2s",
+                      }}
+                      onMouseEnter={e => { e.currentTarget.style.background = `rgba(${rgb(layer.color)},0.12)`; e.currentTarget.style.borderColor = `rgba(${rgb(layer.color)},0.35)`; }}
+                      onMouseLeave={e => { e.currentTarget.style.background = `rgba(${rgb(layer.color)},0.06)`; e.currentTarget.style.borderColor = `rgba(${rgb(layer.color)},0.18)`; }}
+                    >
+                      <div style={{
+                        width: 28, height: 28, borderRadius: 7, display: "flex", alignItems: "center", justifyContent: "center",
+                        background: `rgba(${rgb(layer.color)},0.12)`, fontSize: 14, color: layer.color, flexShrink: 0,
+                      }}>
+                        {layer.icon}
+                      </div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontFamily: "Syne,sans-serif", fontSize: 12, fontWeight: 700, color: layer.color }}>{layer.full}</div>
+                        <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.4)", lineHeight: 1.5, marginTop: 2 }}>{rl.reason}</div>
+                      </div>
+                      <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: layer.color, letterSpacing: 1, flexShrink: 0 }}>GO →</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </Section>
+          )}
+
           {/* Related Patterns */}
           {analysis.relatedPatterns?.length > 0 && (
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
@@ -224,16 +265,38 @@ export default function ErrorLab({ projectName, techStack, skillLevel, modelId, 
             </div>
           ) : (
             history.map(entry => (
-              <div key={entry.id} style={{ padding: "12px 16px", marginBottom: 6, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 10, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 12, color: "rgba(255,255,255,0.6)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entry.error}</div>
-                  {entry.concept && (
-                    <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "#CE93D8", marginTop: 4 }}>Concept: {entry.concept}</div>
-                  )}
+              <div key={entry.id} style={{ padding: "12px 16px", marginBottom: 6, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 10 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 12, color: "rgba(255,255,255,0.6)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entry.error}</div>
+                    {entry.concept && (
+                      <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "#CE93D8", marginTop: 4 }}>Concept: {entry.concept}</div>
+                    )}
+                  </div>
+                  <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.15)", flexShrink: 0 }}>
+                    {new Date(entry.timestamp).toLocaleDateString()}
+                  </div>
                 </div>
-                <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.15)", flexShrink: 0 }}>
-                  {new Date(entry.timestamp).toLocaleDateString()}
-                </div>
+                {entry.relatedLayers?.length > 0 && onNavigateLayer && (
+                  <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
+                    {entry.relatedLayers.map(lid => {
+                      const layer = LAYERS.find(l => l.id === lid);
+                      if (!layer) return null;
+                      return (
+                        <button key={lid} onClick={() => onNavigateLayer(lid)}
+                          style={{
+                            padding: "3px 8px", borderRadius: 5, cursor: "pointer",
+                            background: `rgba(${rgb(layer.color)},0.08)`, border: `1px solid rgba(${rgb(layer.color)},0.2)`,
+                            fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: layer.color,
+                            display: "flex", alignItems: "center", gap: 4, transition: "all 0.2s",
+                          }}
+                        >
+                          <span style={{ fontSize: 10 }}>{layer.icon}</span> {layer.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             ))
           )}

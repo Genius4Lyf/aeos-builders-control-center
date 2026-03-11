@@ -5,6 +5,7 @@ import { ProgressRing } from "./ui";
 import LayerPanel from "./LayerPanel";
 import ErrorLab from "./ErrorLab";
 import BirdEyeView from "./BirdEyeView";
+import CompareView from "./CompareView";
 
 export default function Dashboard({ name, blueprint, config, onReset, checked, onToggle, notes, onNote, answers, onAnswer, onDeepenLayer, modelId, apiKey }) {
   const [activeView, setActiveView] = useState("layers"); // layers | errorlab
@@ -321,11 +322,21 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                 skillLevel={config?.skillLevel}
                 modelId={modelId}
                 apiKey={apiKey}
+                onNavigateLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
               />
             )}
 
             {activeView === "birdseye" && (
               <BirdEyeView
+                blueprint={blueprint}
+                getLayerHealth={getLayerHealth}
+                getHealthColor={getHealthColor}
+                onSelectLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
+              />
+            )}
+
+            {activeView === "compare" && (
+              <CompareView
                 blueprint={blueprint}
                 getLayerHealth={getLayerHealth}
                 getHealthColor={getHealthColor}
@@ -365,37 +376,24 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
             )}
 
             {/* View Switcher */}
-            <div style={{ margin: "0 10px 8px", display: "flex", gap: 4 }}>
-              <button onClick={() => setActiveView("layers")}
-                style={{
-                  flex: 1, padding: "8px", borderRadius: 6, cursor: "pointer",
-                  background: activeView === "layers" ? "rgba(232,197,71,0.1)" : "rgba(255,255,255,0.03)",
-                  border: `1px solid ${activeView === "layers" ? "rgba(232,197,71,0.3)" : "rgba(255,255,255,0.06)"}`,
-                  fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
-                  color: activeView === "layers" ? "#E8C547" : "rgba(255,255,255,0.3)",
-                }}>
-                LAYERS
-              </button>
-              <button onClick={() => setActiveView("birdseye")}
-                style={{
-                  flex: 1, padding: "8px", borderRadius: 6, cursor: "pointer",
-                  background: activeView === "birdseye" ? "rgba(79,196,207,0.1)" : "rgba(255,255,255,0.03)",
-                  border: `1px solid ${activeView === "birdseye" ? "rgba(79,196,207,0.3)" : "rgba(255,255,255,0.06)"}`,
-                  fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
-                  color: activeView === "birdseye" ? "#4FC4CF" : "rgba(255,255,255,0.3)",
-                }}>
-                MAP
-              </button>
-              <button onClick={() => setActiveView("errorlab")}
-                style={{
-                  flex: 1, padding: "8px", borderRadius: 6, cursor: "pointer",
-                  background: activeView === "errorlab" ? "rgba(255,138,101,0.1)" : "rgba(255,255,255,0.03)",
-                  border: `1px solid ${activeView === "errorlab" ? "rgba(255,138,101,0.3)" : "rgba(255,255,255,0.06)"}`,
-                  fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
-                  color: activeView === "errorlab" ? "#FF8A65" : "rgba(255,255,255,0.3)",
-                }}>
-                ERROR LAB
-              </button>
+            <div style={{ margin: "0 10px 8px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>
+              {[
+                { id: "layers", label: "LAYERS", color: "#E8C547" },
+                { id: "birdseye", label: "MAP", color: "#4FC4CF" },
+                { id: "compare", label: "COMPARE", color: "#B39DDB" },
+                { id: "errorlab", label: "ERRORS", color: "#FF8A65" },
+              ].map(v => (
+                <button key={v.id} onClick={() => setActiveView(v.id)}
+                  style={{
+                    padding: "8px", borderRadius: 6, cursor: "pointer",
+                    background: activeView === v.id ? `rgba(${rgb(v.color)},0.1)` : "rgba(255,255,255,0.03)",
+                    border: `1px solid ${activeView === v.id ? `rgba(${rgb(v.color)},0.3)` : "rgba(255,255,255,0.06)"}`,
+                    fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
+                    color: activeView === v.id ? v.color : "rgba(255,255,255,0.3)",
+                  }}>
+                  {v.label}
+                </button>
+              ))}
             </div>
 
             {/* Layer Navigation by Phase */}
@@ -478,6 +476,15 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
               />
             )}
 
+            {activeView === "compare" && (
+              <CompareView
+                blueprint={blueprint}
+                getLayerHealth={getLayerHealth}
+                getHealthColor={getHealthColor}
+                onSelectLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
+              />
+            )}
+
             {activeView === "errorlab" && (
               <ErrorLab
                 projectName={name}
@@ -485,6 +492,7 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                 skillLevel={config?.skillLevel}
                 modelId={modelId}
                 apiKey={apiKey}
+                onNavigateLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
               />
             )}
           </div>

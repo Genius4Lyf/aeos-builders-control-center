@@ -253,6 +253,25 @@ Format:
   ],
   "aiPrompt": "A well-engineered prompt the user can paste into their AI coding tool to fix this error. Include: the error, context about what caused it, specific instructions for the fix, and a request to check for the same pattern elsewhere in the codebase.",
   "preventionTip": "One sentence on how to prevent this class of error in the future — a habit or tool to adopt",
-  "relatedPatterns": ["2-3 other errors or patterns in the same family that the developer should watch for"]
-}`;
+  "relatedPatterns": ["2-3 other errors or patterns in the same family that the developer should watch for"],
+  "relatedLayers": [
+    {
+      "layerId": "One of: intent, architecture, data, documentation, tooling, ai_workflow, build, testing, security, deployment, scale",
+      "reason": "One sentence explaining why this error relates to this engineering layer"
+    }
+  ]
+}
+
+For relatedLayers, pick 1-3 of the AEOS engineering layers that this error most directly relates to:
+- intent: Problem definition, user goals, success metrics
+- architecture: System structure, component design, API design, state management
+- data: Data models, schemas, validation, data flow
+- documentation: Code docs, API docs, README
+- tooling: Linting, formatting, dev environment, build tools
+- ai_workflow: AI tool configuration, prompt engineering, AI-generated code issues
+- build: CI/CD pipeline, build process, dependency management
+- testing: Unit tests, integration tests, test coverage, test configuration
+- security: Auth, encryption, CORS, XSS, injection, secrets management
+- deployment: Deploy config, environment variables, hosting, DNS
+- scale: Performance, caching, rate limiting, monitoring, load handling`;
 }

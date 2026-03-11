@@ -338,6 +338,8 @@ export default function App() {
           .birdseye-conn-row{flex-direction:column!important;gap:4px!important}
           .birdseye-conn-row>span:last-child{padding-left:16px!important}
           .guided-trail{padding:12px 16px 8px!important}
+          .compare-pickers{grid-template-columns:1fr!important}
+          .compare-columns{grid-template-columns:1fr!important}
         }
         @media(max-width:480px){
           .birdseye-header{font-size:18px!important}
