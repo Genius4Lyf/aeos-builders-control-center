@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { LAYERS } from "./constants";
-import { loadSession, saveSession, clearSession, loadProjects, saveProject, deleteProject, generateId } from "./utils";
+import { loadSession, saveSession, clearSession, loadProjects, saveProject, deleteProject, generateId, readShareFromUrl, clearShareFromUrl } from "./utils";
 import { buildSystemPrompt, buildDeepenPrompt } from "./prompts";
 import Onboarding from "./components/Onboarding";
 import Dashboard from "./components/Dashboard";
@@ -30,6 +30,31 @@ export default function App() {
   const [checked, setChecked] = useState(() => loadSession()?.checked || {});
   const [notes, setNotes] = useState(() => loadSession()?.notes || {});
   const [answers, setAnswers] = useState(() => loadSession()?.answers || {});
+
+  // Detect shared blueprint from URL on mount
+  useEffect(() => {
+    const shared = readShareFromUrl();
+    if (shared) {
+      const newId = generateId();
+      setProjectId(newId);
+      setProject({ name: shared.name, desc: shared.desc });
+      setBlueprint(shared.blueprint);
+      setConfig(shared.config);
+      setChecked({});
+      setNotes({});
+      setAnswers({});
+      setError(null);
+      setStage("dashboard");
+      clearShareFromUrl();
+      // Save imported blueprint as a project
+      saveProject({
+        id: newId, name: shared.name, desc: shared.desc,
+        blueprint: shared.blueprint, config: shared.config,
+        modelId: "gemini", checked: {}, notes: {}, answers: {},
+        createdAt: Date.now(), updatedAt: Date.now(),
+      });
+    }
+  }, []);
 
   // Persist session
   useEffect(() => {

@@ -1,4 +1,5 @@
 import { STORAGE_KEY, PROJECTS_KEY } from "./constants";
+import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from "lz-string";
 
 // ─── Color Helpers ─────────────────────────────────────────────────
 
@@ -98,6 +99,47 @@ export function exportMarkdown(name, blueprint, checked, notes, answers, layers)
     }
   }
   return lines.join("\n");
+}
+
+// ─── Blueprint Sharing ────────────────────────────────────────────
+
+export function encodeBlueprint(data) {
+  const payload = JSON.stringify({
+    v: 1,
+    n: data.name,
+    d: data.desc,
+    b: data.blueprint,
+    c: data.config,
+  });
+  return compressToEncodedURIComponent(payload);
+}
+
+export function decodeBlueprint(encoded) {
+  try {
+    const json = decompressFromEncodedURIComponent(encoded);
+    if (!json) return null;
+    const data = JSON.parse(json);
+    if (data.v !== 1 || !data.b?.layers) return null;
+    return { name: data.n, desc: data.d, blueprint: data.b, config: data.c };
+  } catch { return null; }
+}
+
+export function getShareUrl(data) {
+  const encoded = encodeBlueprint(data);
+  return `${window.location.origin}${window.location.pathname}#share=${encoded}`;
+}
+
+export function readShareFromUrl() {
+  const hash = window.location.hash;
+  if (!hash.startsWith("#share=")) return null;
+  const encoded = hash.slice(7);
+  return decodeBlueprint(encoded);
+}
+
+export function clearShareFromUrl() {
+  if (window.location.hash.startsWith("#share=")) {
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+  }
 }
 
 export function downloadFile(content, filename, type = "text/markdown") {

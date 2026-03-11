@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { LAYERS, PHASES } from "../constants";
-import { rgb, exportMarkdown, downloadFile } from "../utils";
+import { rgb, exportMarkdown, downloadFile, getShareUrl } from "../utils";
 import { ProgressRing } from "./ui";
 import LayerPanel from "./LayerPanel";
 import ErrorLab from "./ErrorLab";
@@ -13,6 +13,8 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
   });
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [guidedMode, setGuidedMode] = useState(() => config?.skillLevel === "guided");
+  const [shareModal, setShareModal] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
 
   // Guided mode path: use recommendedPath or fall back to all layer IDs
   const guidedPath = (blueprint.recommendedPath?.length > 0
@@ -197,6 +199,9 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
           </button>
           <button onClick={() => setActiveView(activeView === "birdseye" ? "layers" : "birdseye")} style={{ padding: "7px 14px", background: activeView === "birdseye" ? "rgba(79,196,207,0.1)" : "rgba(255,255,255,0.05)", border: `1px solid ${activeView === "birdseye" ? "rgba(79,196,207,0.3)" : "rgba(255,255,255,0.08)"}`, borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: activeView === "birdseye" ? "#4FC4CF" : "rgba(255,255,255,0.4)", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
             MAP
+          </button>
+          <button onClick={() => { setShareModal(true); setShareCopied(false); }} style={{ padding: "7px 14px", background: "rgba(79,196,207,0.08)", border: "1px solid rgba(79,196,207,0.2)", borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "#4FC4CF", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
+            SHARE
           </button>
           <button onClick={handleExport} style={{ padding: "7px 14px", background: "rgba(232,197,71,0.08)", border: "1px solid rgba(232,197,71,0.2)", borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "#E8C547", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
             EXPORT
@@ -482,6 +487,61 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                 apiKey={apiKey}
               />
             )}
+          </div>
+        </div>
+      )}
+
+      {/* ─── Share Modal ─── */}
+      {shareModal && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <div onClick={() => setShareModal(false)} style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.7)", backdropFilter: "blur(4px)" }} />
+          <div style={{ position: "relative", width: "90%", maxWidth: 520, background: "#111118", border: "1px solid rgba(79,196,207,0.25)", borderRadius: 16, padding: "28px 24px", animation: "fadeUp 0.25s ease both", boxShadow: "0 8px 40px rgba(0,0,0,0.6)" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 18 }}>
+              <div>
+                <div style={{ fontFamily: "Syne,sans-serif", fontSize: 18, fontWeight: 800, color: "#fff" }}>Share Blueprint</div>
+                <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.3)", marginTop: 4 }}>Anyone with this link can view your blueprint</div>
+              </div>
+              <button onClick={() => setShareModal(false)} style={{ width: 32, height: 32, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, color: "rgba(255,255,255,0.4)", fontSize: 16, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                ✕
+              </button>
+            </div>
+
+            <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.2)", letterSpacing: 2, marginBottom: 8 }}>SHARE LINK</div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <div style={{
+                flex: 1, padding: "10px 14px", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)",
+                borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.5)",
+                overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+              }}>
+                {getShareUrl({ name, desc: "", blueprint, config })}
+              </div>
+              <button
+                onClick={() => {
+                  const url = getShareUrl({ name, desc: "", blueprint, config });
+                  navigator.clipboard.writeText(url).then(() => {
+                    setShareCopied(true);
+                    setTimeout(() => setShareCopied(false), 2000);
+                  });
+                }}
+                style={{
+                  padding: "10px 18px", borderRadius: 8, cursor: "pointer", flexShrink: 0,
+                  background: shareCopied ? "rgba(79,196,207,0.15)" : "rgba(79,196,207,0.1)",
+                  border: `1px solid ${shareCopied ? "#4FC4CF" : "rgba(79,196,207,0.3)"}`,
+                  fontFamily: "JetBrains Mono,monospace", fontSize: 10, fontWeight: 600, letterSpacing: 2,
+                  color: shareCopied ? "#4FC4CF" : "rgba(79,196,207,0.8)",
+                  transition: "all 0.2s",
+                }}
+              >
+                {shareCopied ? "COPIED" : "COPY"}
+              </button>
+            </div>
+
+            <div style={{ marginTop: 16, padding: "10px 14px", background: "rgba(232,197,71,0.05)", border: "1px solid rgba(232,197,71,0.12)", borderRadius: 8 }}>
+              <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.35)", lineHeight: 1.7 }}>
+                <span style={{ color: "#E8C547", letterSpacing: 1, marginRight: 6 }}>NOTE</span>
+                The link contains your full blueprint (project structure, layers, AI insights). It does not include your API keys, checklist progress, answers, or notes.
+              </div>
+            </div>
           </div>
         </div>
       )}
