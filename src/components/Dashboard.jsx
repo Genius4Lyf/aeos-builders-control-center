@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { LAYERS, PHASES } from "../constants";
+import { LAYERS, PHASES, LAYER_CONNECTIONS } from "../constants";
 import { rgb, exportMarkdown, downloadFile, getShareUrl } from "../utils";
 import { ProgressRing } from "./ui";
 import LayerPanel from "./LayerPanel";
@@ -79,6 +79,86 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
 
   // Overall health across all layers
   const overallHealth = Math.round(LAYERS.reduce((s, l) => s + getLayerHealth(l.id).score, 0) / LAYERS.length);
+
+  // ─── Smart Recommendations ─────────────────────────────────────
+  const recommendations = (() => {
+    const recs = [];
+    const phaseOrder = { plan: 0, build: 1, ship: 2 };
+
+    // Count how many layers depend on each layer (downstream impact)
+    const dependentCount = {};
+    for (const [src, conns] of Object.entries(LAYER_CONNECTIONS)) {
+      dependentCount[src] = (dependentCount[src] || 0);
+      for (const c of conns) dependentCount[c.target] = (dependentCount[c.target] || 0) + 1;
+    }
+
+    for (const l of LAYERS) {
+      const d = blueprint.layers?.[l.id];
+      if (!d) continue;
+      const health = getLayerHealth(l.id);
+      if (health.score >= 90) continue; // skip nearly-done layers
+
+      // Layers with answered questions but not deepened
+      if (health.answeredQuestions > 0 && health.answeredQuestions === health.totalQuestions && !health.deepened) {
+        recs.push({
+          layerId: l.id, layer: l, type: "deepen",
+          title: `Deepen ${l.name}`,
+          reason: "All questions answered — deepen for personalized guidance",
+          priority: 85 + (dependentCount[l.id] || 0) * 3,
+          color: "#CE93D8",
+        });
+      }
+
+      // Low health layers in early phases that block later ones
+      if (health.score < 40) {
+        const downstream = (LAYER_CONNECTIONS[l.id] || []).length;
+        recs.push({
+          layerId: l.id, layer: l, type: "health",
+          title: `Strengthen ${l.name}`,
+          reason: health.score === 0
+            ? `Untouched — ${downstream > 0 ? `${downstream} layers depend on it` : "start with the questions"}`
+            : `Only ${health.score}% health${downstream > 0 ? ` and ${downstream} layers depend on it` : ""}`,
+          priority: (100 - health.score) + (phaseOrder[l.phase] === 0 ? 20 : 0) + downstream * 5,
+          color: health.score === 0 ? "#FF5A5A" : "#FFB347",
+        });
+      }
+
+      // Layers with unanswered questions
+      if (health.answeredQuestions < health.totalQuestions && health.totalQuestions > 0 && health.answeredQuestions > 0) {
+        recs.push({
+          layerId: l.id, layer: l, type: "questions",
+          title: `Finish ${l.name} questions`,
+          reason: `${health.answeredQuestions}/${health.totalQuestions} answered — complete them to unlock deepen`,
+          priority: 50 + (health.answeredQuestions / health.totalQuestions) * 30,
+          color: l.color,
+        });
+      }
+
+      // Layers with incomplete checklists (above 50% done)
+      if (health.doneChecklist > 0 && health.doneChecklist < health.totalChecklist) {
+        const pct = health.doneChecklist / health.totalChecklist;
+        if (pct >= 0.5) {
+          recs.push({
+            layerId: l.id, layer: l, type: "checklist",
+            title: `Complete ${l.name} tasks`,
+            reason: `${health.doneChecklist}/${health.totalChecklist} done — almost there`,
+            priority: 40 + pct * 40,
+            color: l.color,
+          });
+        }
+      }
+    }
+
+    // Sort by priority descending, take top 3
+    recs.sort((a, b) => b.priority - a.priority);
+    // Deduplicate by layerId — keep highest priority per layer
+    const seen = new Set();
+    return recs.filter(r => {
+      if (seen.has(r.layerId)) return false;
+      seen.add(r.layerId);
+      return true;
+    }).slice(0, 3);
+  })();
 
   // ─── Milestone Toasts ───────────────────────────────────────────
   const [toasts, setToasts] = useState([]);
@@ -254,6 +334,27 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
             </div>
           </div>
 
+          {/* Smart Recommendations (guided mode) */}
+          {recommendations.length > 0 && activeView === "layers" && (
+            <div style={{ padding: "8px 24px", borderBottom: "1px solid rgba(255,255,255,0.04)", display: "flex", alignItems: "center", gap: 8, overflowX: "auto" }}>
+              <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.15)", letterSpacing: 2, flexShrink: 0 }}>NEXT UP</span>
+              {recommendations.map(rec => (
+                <button
+                  key={rec.layerId + rec.type}
+                  onClick={() => { setActiveLayer(rec.layerId); setActiveView("layers"); }}
+                  style={{
+                    padding: "5px 10px", borderRadius: 6, cursor: "pointer", flexShrink: 0,
+                    background: `rgba(${rgb(rec.color)},0.06)`, border: `1px solid rgba(${rgb(rec.color)},0.15)`,
+                    fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: rec.color,
+                    display: "flex", alignItems: "center", gap: 5, transition: "all 0.2s",
+                  }}
+                >
+                  <span style={{ fontSize: 10 }}>{rec.layer.icon}</span> {rec.title}
+                </button>
+              ))}
+            </div>
+          )}
+
           {/* Guided Content */}
           <div style={{ flex: 1, overflowY: "auto", padding: "24px 28px", maxWidth: 900, margin: "0 auto", width: "100%" }} className="dashboard-main">
             {activeView === "layers" && (
@@ -372,6 +473,34 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                     return l ? <span key={lid}>{i > 0 ? " → " : ""}<span style={{ color: l.color }}>{l.name}</span></span> : null;
                   })}
                 </div>
+              </div>
+            )}
+
+            {/* Smart Recommendations */}
+            {recommendations.length > 0 && (
+              <div style={{ margin: "0 10px 12px" }}>
+                <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.15)", letterSpacing: 2, marginBottom: 6, padding: "0 2px" }}>NEXT UP</div>
+                {recommendations.map(rec => (
+                  <button
+                    key={rec.layerId + rec.type}
+                    onClick={() => { setActiveLayer(rec.layerId); setActiveView("layers"); setSidebarOpen(false); }}
+                    style={{
+                      width: "100%", padding: "8px 10px", marginBottom: 4, borderRadius: 8, cursor: "pointer", textAlign: "left",
+                      background: `rgba(${rgb(rec.color)},0.06)`, border: `1px solid rgba(${rgb(rec.color)},0.15)`,
+                      transition: "all 0.2s",
+                    }}
+                    onMouseEnter={e => { e.currentTarget.style.background = `rgba(${rgb(rec.color)},0.12)`; }}
+                    onMouseLeave={e => { e.currentTarget.style.background = `rgba(${rgb(rec.color)},0.06)`; }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 2 }}>
+                      <span style={{ fontSize: 10, color: rec.color }}>{rec.layer.icon}</span>
+                      <span style={{ fontFamily: "Syne,sans-serif", fontSize: 10, fontWeight: 700, color: rec.color }}>{rec.title}</span>
+                    </div>
+                    <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.3)", lineHeight: 1.4, paddingLeft: 16 }}>
+                      {rec.reason}
+                    </div>
+                  </button>
+                ))}
               </div>
             )}
 
