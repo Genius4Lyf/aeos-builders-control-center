@@ -8,10 +8,18 @@ import ErrorLab from "./ErrorLab";
 export default function Dashboard({ name, blueprint, config, onReset, checked, onToggle, notes, onNote, answers, onAnswer, onDeepenLayer, modelId, apiKey }) {
   const [activeView, setActiveView] = useState("layers"); // layers | errorlab
   const [activeLayer, setActiveLayer] = useState(() => {
-    // Start with first recommended layer or "intent"
     return blueprint.recommendedPath?.[0] || "intent";
   });
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [guidedMode, setGuidedMode] = useState(() => config?.skillLevel === "guided");
+
+  // Guided mode path: use recommendedPath or fall back to all layer IDs
+  const guidedPath = (blueprint.recommendedPath?.length > 0
+    ? blueprint.recommendedPath
+    : LAYERS.map(l => l.id)
+  ).filter(lid => !!blueprint.layers?.[lid]);
+  const guidedStep = guidedPath.indexOf(activeLayer);
+  const guidedCurrent = guidedStep >= 0 ? guidedStep : 0;
 
   const layer = LAYERS.find(l => l.id === activeLayer);
   const data = blueprint.layers?.[activeLayer] || {};
@@ -120,6 +128,9 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
         </div>
 
         <div style={{ display: "flex", gap: 6 }}>
+          <button onClick={() => setGuidedMode(!guidedMode)} style={{ padding: "7px 14px", background: guidedMode ? "rgba(126,232,162,0.1)" : "rgba(255,255,255,0.05)", border: `1px solid ${guidedMode ? "rgba(126,232,162,0.3)" : "rgba(255,255,255,0.08)"}`, borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: guidedMode ? "#7EE8A2" : "rgba(255,255,255,0.4)", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
+            {guidedMode ? "GUIDED" : "ALL"}
+          </button>
           <button onClick={handleExport} style={{ padding: "7px 14px", background: "rgba(232,197,71,0.08)", border: "1px solid rgba(232,197,71,0.2)", borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "#E8C547", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
             EXPORT
           </button>
@@ -129,140 +140,256 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
         </div>
       </div>
 
-      <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
-        {/* Backdrop */}
-        {sidebarOpen && <div className="sidebar-backdrop" onClick={() => setSidebarOpen(false)} style={{ display: "none", position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", zIndex: 199 }} />}
-
-        {/* Sidebar */}
-        <div className={`dashboard-sidebar ${sidebarOpen ? "open" : ""}`} style={{ width: 230, flexShrink: 0, borderRight: "1px solid rgba(255,255,255,0.05)", padding: "12px 0", display: "flex", flexDirection: "column", gap: 2, overflowY: "auto", background: "#0A0A0F" }}>
-
-          {/* Core Risk */}
-          {blueprint.coreRisk && (
-            <div style={{ margin: "0 10px 12px", padding: "10px 12px", background: "rgba(255,80,80,0.07)", border: "1px solid rgba(255,80,80,0.15)", borderRadius: 10 }}>
-              <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "#FF5A5A", letterSpacing: 2, marginBottom: 5 }}>⚠ CORE RISK</div>
-              <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,200,200,0.8)", lineHeight: 1.5 }}>{blueprint.coreRisk}</div>
+      {guidedMode ? (
+        /* ─── GUIDED MODE ─── */
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}>
+          {/* Progress Trail */}
+          <div style={{ padding: "16px 24px 12px", borderBottom: "1px solid rgba(255,255,255,0.05)", overflowX: "auto" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 4, minWidth: "max-content" }}>
+              {guidedPath.map((lid, i) => {
+                const l = LAYERS.find(x => x.id === lid);
+                if (!l) return null;
+                const health = getLayerHealth(lid);
+                const isCurrent = i === guidedCurrent;
+                const isPast = i < guidedCurrent;
+                const hColor = getHealthColor(health.score);
+                return (
+                  <div key={lid} style={{ display: "flex", alignItems: "center" }}>
+                    <button
+                      onClick={() => setActiveLayer(lid)}
+                      style={{
+                        display: "flex", alignItems: "center", gap: 6, padding: "6px 12px",
+                        background: isCurrent ? `rgba(${rgb(l.color)},0.15)` : "transparent",
+                        border: `1px solid ${isCurrent ? l.color : health.score >= 75 ? `rgba(${rgb(hColor)},0.3)` : "rgba(255,255,255,0.06)"}`,
+                        borderRadius: 8, cursor: "pointer", transition: "all 0.2s",
+                      }}
+                    >
+                      <div style={{ width: 6, height: 6, borderRadius: "50%", background: isCurrent ? l.color : health.score > 0 ? hColor : "rgba(255,255,255,0.1)", boxShadow: isCurrent ? `0 0 8px ${l.color}` : "none", transition: "all 0.3s" }} />
+                      <span style={{ fontFamily: "Syne,sans-serif", fontSize: 11, fontWeight: 700, color: isCurrent ? l.color : isPast ? "rgba(255,255,255,0.5)" : "rgba(255,255,255,0.25)", transition: "color 0.2s" }}>{l.name}</span>
+                      {health.score >= 75 && <span style={{ fontSize: 8, color: "#7EE8A2" }}>✓</span>}
+                    </button>
+                    {i < guidedPath.length - 1 && (
+                      <span style={{ color: "rgba(255,255,255,0.1)", fontSize: 10, margin: "0 2px" }}>→</span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-          )}
-
-          {/* Recommended Path */}
-          {blueprint.recommendedPath?.length > 0 && (
-            <div style={{ margin: "0 10px 12px", padding: "8px 10px", background: "rgba(232,197,71,0.05)", border: "1px solid rgba(232,197,71,0.12)", borderRadius: 8 }}>
-              <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "#E8C547", letterSpacing: 2, marginBottom: 6 }}>RECOMMENDED ORDER</div>
-              <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.3)", lineHeight: 1.6 }}>
-                {blueprint.recommendedPath.map((lid, i) => {
-                  const l = LAYERS.find(x => x.id === lid);
-                  return l ? <span key={lid}>{i > 0 ? " → " : ""}<span style={{ color: l.color }}>{l.name}</span></span> : null;
-                })}
-              </div>
+            <div style={{ marginTop: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.2)", letterSpacing: 1 }}>
+              STEP {guidedCurrent + 1} OF {guidedPath.length}
+              {blueprint.coreRisk && <span style={{ marginLeft: 16, color: "rgba(255,80,80,0.5)" }}>⚠ {blueprint.coreRisk}</span>}
             </div>
-          )}
-
-          {/* View Switcher */}
-          <div style={{ margin: "0 10px 8px", display: "flex", gap: 4 }}>
-            <button onClick={() => setActiveView("layers")}
-              style={{
-                flex: 1, padding: "8px", borderRadius: 6, cursor: "pointer",
-                background: activeView === "layers" ? "rgba(232,197,71,0.1)" : "rgba(255,255,255,0.03)",
-                border: `1px solid ${activeView === "layers" ? "rgba(232,197,71,0.3)" : "rgba(255,255,255,0.06)"}`,
-                fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
-                color: activeView === "layers" ? "#E8C547" : "rgba(255,255,255,0.3)",
-              }}>
-              LAYERS
-            </button>
-            <button onClick={() => setActiveView("errorlab")}
-              style={{
-                flex: 1, padding: "8px", borderRadius: 6, cursor: "pointer",
-                background: activeView === "errorlab" ? "rgba(255,138,101,0.1)" : "rgba(255,255,255,0.03)",
-                border: `1px solid ${activeView === "errorlab" ? "rgba(255,138,101,0.3)" : "rgba(255,255,255,0.06)"}`,
-                fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
-                color: activeView === "errorlab" ? "#FF8A65" : "rgba(255,255,255,0.3)",
-              }}>
-              ERROR LAB
-            </button>
           </div>
 
-          {/* Layer Navigation by Phase */}
-          {activeView === "layers" && layersByPhase.map(phase => {
-            const phaseHealth = Math.round(phase.layers.reduce((s, l) => s + getLayerHealth(l.id).score, 0) / phase.layers.length);
-            return (
-              <div key={phase.id}>
-                <div style={{ padding: "8px 18px 4px", fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.15)", letterSpacing: 3, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span>{phase.name.toUpperCase()}</span>
-                  <span style={{ color: getHealthColor(phaseHealth), letterSpacing: 1 }}>{phaseHealth}%</span>
+          {/* Guided Content */}
+          <div style={{ flex: 1, overflowY: "auto", padding: "24px 28px", maxWidth: 900, margin: "0 auto", width: "100%" }} className="dashboard-main">
+            {activeView === "layers" && (
+              <>
+                {/* Guided tip for current layer */}
+                {layer && (
+                  <div style={{ padding: "12px 16px", marginBottom: 16, background: `rgba(${rgb(layer.color)},0.05)`, border: `1px solid rgba(${rgb(layer.color)},0.12)`, borderRadius: 12, fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.45)", lineHeight: 1.7 }}>
+                    <span style={{ color: layer.color, fontSize: 9, letterSpacing: 2, marginRight: 10 }}>FOCUS</span>
+                    {layer.desc} Start by answering the questions, then work through the checklist.
+                  </div>
+                )}
+                {layer && <LayerPanel layer={layer} data={data} checked={checked} onToggle={onToggle} notes={notes} onNote={onNote} answers={answers} onAnswer={onAnswer} onDeepenLayer={onDeepenLayer} projectName={name} aiToolName={config?.aiToolName} />}
+
+                {/* Prev/Next Navigation */}
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 20, gap: 12 }}>
+                  <button
+                    onClick={() => { if (guidedCurrent > 0) setActiveLayer(guidedPath[guidedCurrent - 1]); }}
+                    disabled={guidedCurrent <= 0}
+                    style={{
+                      padding: "12px 20px", borderRadius: 10, cursor: guidedCurrent > 0 ? "pointer" : "not-allowed",
+                      background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)",
+                      fontFamily: "JetBrains Mono,monospace", fontSize: 11, letterSpacing: 2,
+                      color: guidedCurrent > 0 ? "rgba(255,255,255,0.5)" : "rgba(255,255,255,0.15)",
+                      transition: "all 0.2s",
+                    }}
+                  >
+                    ← PREV
+                  </button>
+
+                  {/* Error Lab shortcut */}
+                  <button onClick={() => setActiveView(activeView === "errorlab" ? "layers" : "errorlab")}
+                    style={{
+                      padding: "10px 16px", borderRadius: 8, cursor: "pointer",
+                      background: activeView === "errorlab" ? "rgba(255,138,101,0.1)" : "rgba(255,255,255,0.03)",
+                      border: `1px solid ${activeView === "errorlab" ? "rgba(255,138,101,0.3)" : "rgba(255,255,255,0.06)"}`,
+                      fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
+                      color: activeView === "errorlab" ? "#FF8A65" : "rgba(255,255,255,0.3)",
+                    }}>
+                    {activeView === "errorlab" ? "← BACK TO LAYER" : "ERROR LAB"}
+                  </button>
+
+                  <button
+                    onClick={() => { if (guidedCurrent < guidedPath.length - 1) setActiveLayer(guidedPath[guidedCurrent + 1]); }}
+                    disabled={guidedCurrent >= guidedPath.length - 1}
+                    style={{
+                      padding: "12px 20px", borderRadius: 10,
+                      cursor: guidedCurrent < guidedPath.length - 1 ? "pointer" : "not-allowed",
+                      background: guidedCurrent < guidedPath.length - 1 ? `linear-gradient(135deg,${layer?.color || "#E8C547"},rgba(${rgb(layer?.color || "#E8C547")},0.6))` : "rgba(255,255,255,0.04)",
+                      border: guidedCurrent < guidedPath.length - 1 ? "none" : "1px solid rgba(255,255,255,0.08)",
+                      fontFamily: "JetBrains Mono,monospace", fontSize: 11, fontWeight: 700, letterSpacing: 2,
+                      color: guidedCurrent < guidedPath.length - 1 ? "#0A0A0F" : "rgba(255,255,255,0.15)",
+                      transition: "all 0.3s",
+                      boxShadow: guidedCurrent < guidedPath.length - 1 ? `0 0 15px rgba(${rgb(layer?.color || "#E8C547")},0.2)` : "none",
+                    }}
+                  >
+                    {guidedCurrent >= guidedPath.length - 1 ? "COMPLETE" : "NEXT →"}
+                  </button>
                 </div>
-                {phase.layers.map(l => {
-                  const health = getLayerHealth(l.id);
-                  const isA = activeLayer === l.id && activeView === "layers";
-                  const hasData = !!blueprint.layers?.[l.id];
-                  const hColor = getHealthColor(health.score);
-                  return (
-                    <button key={l.id}
-                      onClick={() => { setActiveLayer(l.id); setActiveView("layers"); setSidebarOpen(false); }}
-                      style={{
-                        margin: "0 6px", padding: "10px 12px", width: "calc(100% - 12px)", textAlign: "left",
-                        background: isA ? `rgba(${rgb(l.color)},0.12)` : "transparent",
-                        border: `1px solid ${isA ? `rgba(${rgb(l.color)},0.3)` : "transparent"}`,
-                        borderRadius: 10, cursor: "pointer", display: "flex", alignItems: "center", gap: 8,
-                        transition: "all 0.2s", opacity: hasData ? 1 : 0.4,
-                      }}
-                      onMouseEnter={e => { if (!isA) e.currentTarget.style.background = "rgba(255,255,255,0.04)" }}
-                      onMouseLeave={e => { if (!isA) e.currentTarget.style.background = "transparent" }}
-                    >
-                      {/* Health dot */}
-                      <div style={{ width: 8, height: 8, borderRadius: "50%", flexShrink: 0, background: health.score > 0 ? hColor : "rgba(255,255,255,0.06)", boxShadow: health.score >= 75 ? `0 0 6px ${hColor}` : "none", transition: "all 0.4s" }} />
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontFamily: "Syne,sans-serif", fontSize: 12, fontWeight: 700, color: isA ? l.color : "rgba(255,255,255,0.6)" }}>{l.name}</div>
-                        {/* Signal icons */}
-                        <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 2 }}>
-                          <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.2)" }}>{l.num}</span>
-                          {health.signals.map((sig, si) => (
-                            <span key={si} style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 7, color: sig.done ? l.color : "rgba(255,255,255,0.2)", letterSpacing: 0 }} title={sig.label}>
-                              {sig.icon}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                      {/* Multi-bar health indicator */}
-                      <div style={{ display: "flex", flexDirection: "column", gap: 2, flexShrink: 0, width: 28 }}>
-                        <div style={{ width: 28, height: 2, background: "rgba(255,255,255,0.05)", borderRadius: 1 }} title={`Tasks: ${health.checklist}%`}>
-                          <div style={{ width: `${health.checklist}%`, height: "100%", background: l.color, borderRadius: 1, transition: "width 0.4s ease" }} />
-                        </div>
-                        <div style={{ width: 28, height: 2, background: "rgba(255,255,255,0.05)", borderRadius: 1 }} title={`Questions: ${health.questions}%`}>
-                          <div style={{ width: `${health.questions}%`, height: "100%", background: "rgba(255,255,255,0.3)", borderRadius: 1, transition: "width 0.4s ease" }} />
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
+              </>
+            )}
+
+            {activeView === "errorlab" && (
+              <ErrorLab
+                projectName={name}
+                techStack={config?.techStack}
+                skillLevel={config?.skillLevel}
+                modelId={modelId}
+                apiKey={apiKey}
+              />
+            )}
+          </div>
+        </div>
+      ) : (
+        /* ─── FULL MODE ─── */
+        <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
+          {/* Backdrop */}
+          {sidebarOpen && <div className="sidebar-backdrop" onClick={() => setSidebarOpen(false)} style={{ display: "none", position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", zIndex: 199 }} />}
+
+          {/* Sidebar */}
+          <div className={`dashboard-sidebar ${sidebarOpen ? "open" : ""}`} style={{ width: 230, flexShrink: 0, borderRight: "1px solid rgba(255,255,255,0.05)", padding: "12px 0", display: "flex", flexDirection: "column", gap: 2, overflowY: "auto", background: "#0A0A0F" }}>
+
+            {/* Core Risk */}
+            {blueprint.coreRisk && (
+              <div style={{ margin: "0 10px 12px", padding: "10px 12px", background: "rgba(255,80,80,0.07)", border: "1px solid rgba(255,80,80,0.15)", borderRadius: 10 }}>
+                <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "#FF5A5A", letterSpacing: 2, marginBottom: 5 }}>⚠ CORE RISK</div>
+                <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,200,200,0.8)", lineHeight: 1.5 }}>{blueprint.coreRisk}</div>
               </div>
-            );
-          })}
-        </div>
+            )}
 
-        {/* Main Content */}
-        <div style={{ flex: 1, padding: "24px 28px", overflowY: "auto" }} className="dashboard-main">
-          {activeView === "layers" && (
-            <>
-              {blueprint.projectSummary && (
-                <div style={{ padding: "12px 16px", marginBottom: 18, background: "rgba(232,197,71,0.06)", border: "1px solid rgba(232,197,71,0.14)", borderRadius: 12, fontFamily: "JetBrains Mono,monospace", fontSize: 12, color: "rgba(255,255,255,0.55)", lineHeight: 1.7 }}>
-                  <span style={{ color: "#E8C547", marginRight: 10, fontSize: 10, letterSpacing: 2 }}>AEOS</span>{blueprint.projectSummary}
+            {/* Recommended Path */}
+            {blueprint.recommendedPath?.length > 0 && (
+              <div style={{ margin: "0 10px 12px", padding: "8px 10px", background: "rgba(232,197,71,0.05)", border: "1px solid rgba(232,197,71,0.12)", borderRadius: 8 }}>
+                <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "#E8C547", letterSpacing: 2, marginBottom: 6 }}>RECOMMENDED ORDER</div>
+                <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.3)", lineHeight: 1.6 }}>
+                  {blueprint.recommendedPath.map((lid, i) => {
+                    const l = LAYERS.find(x => x.id === lid);
+                    return l ? <span key={lid}>{i > 0 ? " → " : ""}<span style={{ color: l.color }}>{l.name}</span></span> : null;
+                  })}
                 </div>
-              )}
-              {layer && <LayerPanel layer={layer} data={data} checked={checked} onToggle={onToggle} notes={notes} onNote={onNote} answers={answers} onAnswer={onAnswer} onDeepenLayer={onDeepenLayer} projectName={name} aiToolName={config?.aiToolName} />}
-            </>
-          )}
+              </div>
+            )}
 
-          {activeView === "errorlab" && (
-            <ErrorLab
-              projectName={name}
-              techStack={config?.techStack}
-              skillLevel={config?.skillLevel}
-              modelId={modelId}
-              apiKey={apiKey}
-            />
-          )}
+            {/* View Switcher */}
+            <div style={{ margin: "0 10px 8px", display: "flex", gap: 4 }}>
+              <button onClick={() => setActiveView("layers")}
+                style={{
+                  flex: 1, padding: "8px", borderRadius: 6, cursor: "pointer",
+                  background: activeView === "layers" ? "rgba(232,197,71,0.1)" : "rgba(255,255,255,0.03)",
+                  border: `1px solid ${activeView === "layers" ? "rgba(232,197,71,0.3)" : "rgba(255,255,255,0.06)"}`,
+                  fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
+                  color: activeView === "layers" ? "#E8C547" : "rgba(255,255,255,0.3)",
+                }}>
+                LAYERS
+              </button>
+              <button onClick={() => setActiveView("errorlab")}
+                style={{
+                  flex: 1, padding: "8px", borderRadius: 6, cursor: "pointer",
+                  background: activeView === "errorlab" ? "rgba(255,138,101,0.1)" : "rgba(255,255,255,0.03)",
+                  border: `1px solid ${activeView === "errorlab" ? "rgba(255,138,101,0.3)" : "rgba(255,255,255,0.06)"}`,
+                  fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
+                  color: activeView === "errorlab" ? "#FF8A65" : "rgba(255,255,255,0.3)",
+                }}>
+                ERROR LAB
+              </button>
+            </div>
+
+            {/* Layer Navigation by Phase */}
+            {activeView === "layers" && layersByPhase.map(phase => {
+              const phaseHealth = Math.round(phase.layers.reduce((s, l) => s + getLayerHealth(l.id).score, 0) / phase.layers.length);
+              return (
+                <div key={phase.id}>
+                  <div style={{ padding: "8px 18px 4px", fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.15)", letterSpacing: 3, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span>{phase.name.toUpperCase()}</span>
+                    <span style={{ color: getHealthColor(phaseHealth), letterSpacing: 1 }}>{phaseHealth}%</span>
+                  </div>
+                  {phase.layers.map(l => {
+                    const health = getLayerHealth(l.id);
+                    const isA = activeLayer === l.id && activeView === "layers";
+                    const hasData = !!blueprint.layers?.[l.id];
+                    const hColor = getHealthColor(health.score);
+                    return (
+                      <button key={l.id}
+                        onClick={() => { setActiveLayer(l.id); setActiveView("layers"); setSidebarOpen(false); }}
+                        style={{
+                          margin: "0 6px", padding: "10px 12px", width: "calc(100% - 12px)", textAlign: "left",
+                          background: isA ? `rgba(${rgb(l.color)},0.12)` : "transparent",
+                          border: `1px solid ${isA ? `rgba(${rgb(l.color)},0.3)` : "transparent"}`,
+                          borderRadius: 10, cursor: "pointer", display: "flex", alignItems: "center", gap: 8,
+                          transition: "all 0.2s", opacity: hasData ? 1 : 0.4,
+                        }}
+                        onMouseEnter={e => { if (!isA) e.currentTarget.style.background = "rgba(255,255,255,0.04)" }}
+                        onMouseLeave={e => { if (!isA) e.currentTarget.style.background = "transparent" }}
+                      >
+                        {/* Health dot */}
+                        <div style={{ width: 8, height: 8, borderRadius: "50%", flexShrink: 0, background: health.score > 0 ? hColor : "rgba(255,255,255,0.06)", boxShadow: health.score >= 75 ? `0 0 6px ${hColor}` : "none", transition: "all 0.4s" }} />
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontFamily: "Syne,sans-serif", fontSize: 12, fontWeight: 700, color: isA ? l.color : "rgba(255,255,255,0.6)" }}>{l.name}</div>
+                          {/* Signal icons */}
+                          <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 2 }}>
+                            <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.2)" }}>{l.num}</span>
+                            {health.signals.map((sig, si) => (
+                              <span key={si} style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 7, color: sig.done ? l.color : "rgba(255,255,255,0.2)", letterSpacing: 0 }} title={sig.label}>
+                                {sig.icon}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                        {/* Multi-bar health indicator */}
+                        <div style={{ display: "flex", flexDirection: "column", gap: 2, flexShrink: 0, width: 28 }}>
+                          <div style={{ width: 28, height: 2, background: "rgba(255,255,255,0.05)", borderRadius: 1 }} title={`Tasks: ${health.checklist}%`}>
+                            <div style={{ width: `${health.checklist}%`, height: "100%", background: l.color, borderRadius: 1, transition: "width 0.4s ease" }} />
+                          </div>
+                          <div style={{ width: 28, height: 2, background: "rgba(255,255,255,0.05)", borderRadius: 1 }} title={`Questions: ${health.questions}%`}>
+                            <div style={{ width: `${health.questions}%`, height: "100%", background: "rgba(255,255,255,0.3)", borderRadius: 1, transition: "width 0.4s ease" }} />
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Main Content */}
+          <div style={{ flex: 1, padding: "24px 28px", overflowY: "auto" }} className="dashboard-main">
+            {activeView === "layers" && (
+              <>
+                {blueprint.projectSummary && (
+                  <div style={{ padding: "12px 16px", marginBottom: 18, background: "rgba(232,197,71,0.06)", border: "1px solid rgba(232,197,71,0.14)", borderRadius: 12, fontFamily: "JetBrains Mono,monospace", fontSize: 12, color: "rgba(255,255,255,0.55)", lineHeight: 1.7 }}>
+                    <span style={{ color: "#E8C547", marginRight: 10, fontSize: 10, letterSpacing: 2 }}>AEOS</span>{blueprint.projectSummary}
+                  </div>
+                )}
+                {layer && <LayerPanel layer={layer} data={data} checked={checked} onToggle={onToggle} notes={notes} onNote={onNote} answers={answers} onAnswer={onAnswer} onDeepenLayer={onDeepenLayer} projectName={name} aiToolName={config?.aiToolName} />}
+              </>
+            )}
+
+            {activeView === "errorlab" && (
+              <ErrorLab
+                projectName={name}
+                techStack={config?.techStack}
+                skillLevel={config?.skillLevel}
+                modelId={modelId}
+                apiKey={apiKey}
+              />
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
