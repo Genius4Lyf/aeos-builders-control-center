@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { LAYERS, PHASES } from "../constants";
 import { rgb, exportMarkdown, downloadFile } from "../utils";
 import { ProgressRing } from "./ui";
@@ -75,6 +75,69 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
 
   // Overall health across all layers
   const overallHealth = Math.round(LAYERS.reduce((s, l) => s + getLayerHealth(l.id).score, 0) / LAYERS.length);
+
+  // ─── Milestone Toasts ───────────────────────────────────────────
+  const [toasts, setToasts] = useState([]);
+  const shownMilestones = useRef(new Set());
+
+  const addToast = useCallback((id, title, message, color) => {
+    if (shownMilestones.current.has(id)) return;
+    shownMilestones.current.add(id);
+    const toastId = Date.now();
+    setToasts(prev => [...prev, { id: toastId, title, message, color }]);
+    setTimeout(() => setToasts(prev => prev.filter(t => t.id !== toastId)), 4000);
+  }, []);
+
+  useEffect(() => {
+    const pending = [];
+
+    // Phase completions
+    for (const phase of PHASES) {
+      const phaseLayers = LAYERS.filter(l => l.phase === phase.id);
+      const phaseHealth = Math.round(phaseLayers.reduce((s, l) => s + getLayerHealth(l.id).score, 0) / phaseLayers.length);
+      if (phaseHealth >= 75) {
+        pending.push([`phase-${phase.id}`, `${phase.name} Phase Mastered`, `All ${phase.name} layers are in great shape.`, "#7EE8A2"]);
+      }
+    }
+
+    // Layer questions fully answered
+    for (const l of LAYERS) {
+      const d = blueprint.layers?.[l.id];
+      if (!d?.questions?.length) continue;
+      const allAnswered = d.questions.every((_, qi) => answers[`${l.id}-q${qi}`]?.trim());
+      if (allAnswered) {
+        pending.push([`questions-${l.id}`, `${l.name} Questions Complete`, `You've answered every question. Consider deepening this layer.`, l.color]);
+      }
+    }
+
+    // First layer deepened
+    const anyDeepened = LAYERS.some(l => blueprint.layers?.[l.id]?._deepened);
+    if (anyDeepened) {
+      pending.push(["first-deepen", "First Layer Deepened", "Your blueprint is now iterative, not one-shot. Keep going.", "#CE93D8"]);
+    }
+
+    // All layers touched
+    const allTouched = LAYERS.every(l => getLayerHealth(l.id).score > 0);
+    if (allTouched) {
+      pending.push(["all-touched", "All 11 Layers Active", "You've engaged with every engineering layer. That's rare.", "#E8C547"]);
+    }
+
+    // Overall health milestones
+    if (overallHealth >= 50) {
+      pending.push(["health-50", "Halfway There", "Your project health is above 50%. You're building like an engineer.", "#FFB347"]);
+    }
+    if (overallHealth >= 90) {
+      pending.push(["health-90", "Engineering Excellence", "90%+ project health. You've graduated from vibe coding.", "#7EE8A2"]);
+    }
+
+    // Fire toasts outside synchronous effect body
+    if (pending.length > 0) {
+      const timer = setTimeout(() => {
+        for (const args of pending) addToast(...args);
+      }, 0);
+      return () => clearTimeout(timer);
+    }
+  }, [checked, answers, blueprint, overallHealth, addToast]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleExport() {
     const md = exportMarkdown(name, blueprint, checked, notes, answers, LAYERS);
@@ -388,6 +451,28 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
               />
             )}
           </div>
+        </div>
+      )}
+
+      {/* ─── Milestone Toasts ─── */}
+      {toasts.length > 0 && (
+        <div style={{ position: "fixed", bottom: 24, right: 24, zIndex: 999, display: "flex", flexDirection: "column-reverse", gap: 10, pointerEvents: "none" }}>
+          {toasts.map(t => (
+            <div key={t.id} style={{
+              padding: "14px 18px", borderRadius: 12, minWidth: 260, maxWidth: 340,
+              background: "rgba(10,10,15,0.95)", border: `1px solid rgba(${rgb(t.color)},0.35)`,
+              backdropFilter: "blur(12px)", boxShadow: `0 4px 24px rgba(0,0,0,0.5), 0 0 20px rgba(${rgb(t.color)},0.12)`,
+              animation: "fadeUp 0.3s ease both", pointerEvents: "auto",
+            }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+                <div style={{ width: 8, height: 8, borderRadius: "50%", background: t.color, boxShadow: `0 0 8px ${t.color}` }} />
+                <div style={{ fontFamily: "Syne,sans-serif", fontSize: 13, fontWeight: 700, color: t.color }}>{t.title}</div>
+              </div>
+              <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.5)", lineHeight: 1.6, paddingLeft: 16 }}>
+                {t.message}
+              </div>
+            </div>
+          ))}
         </div>
       )}
     </div>
