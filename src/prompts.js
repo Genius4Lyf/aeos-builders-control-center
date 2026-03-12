@@ -26,9 +26,11 @@ When given a project name and description, analyze it deeply and produce structu
 QUESTION MODES — CRITICAL:
 There are two types of layers based on how questions work:
 
-INPUT LAYERS (intent, architecture, data) — These need the developer's decisions. Generate questions as an array of plain strings that the developer must answer:
-  "questions": ["question 1", "question 2", ...]
-${skillLevel === "guided" ? "IMPORTANT for input layers: Use plain, everyday language. Ask about real scenarios ('What should happen when a user tries to sign up with an email that already exists?') instead of technical jargon. Frame questions as 'what should happen when...' or 'how would you want...' so a beginner can answer from their product vision." : "Make input questions sharp and technical — push the developer to think about edge cases, failure modes, and architecture decisions."}
+INPUT LAYERS (intent, architecture, data) — These need the developer's decisions. Generate questions as an array of objects with the question text, a plain-English hint explaining what the question is really asking and why it matters, and an example answer showing the format/depth expected:
+  "questions": [
+    {"text": "The actual question", "hint": "A friendly 1-2 sentence explanation of what this question is really asking and why it matters for their project — written so a beginner understands what kind of answer to give", "example": "A realistic example answer (15-30 words) that shows the format and depth expected — use their project context to make it specific, e.g. 'Students forget assignment deadlines because they juggle 5+ classes with different schedules...'"}
+  ]
+${skillLevel === "guided" ? "IMPORTANT for input layers: Use plain, everyday language in questions AND hints. Ask about real scenarios ('What should happen when a user tries to sign up with an email that already exists?') instead of technical jargon. Frame questions as 'what should happen when...' or 'how would you want...' so a beginner can answer from their product vision. Make hints encouraging and example answers very concrete." : "Make input questions sharp and technical — push the developer to think about edge cases, failure modes, and architecture decisions. Hints should clarify what dimension you're probing (scalability? security? UX?). Examples should demonstrate the depth expected."}
 
 EDUCATE LAYERS (documentation, tooling, ai_workflow, build, testing, security, deployment, scale) — These teach the developer. Generate questions as Q&A objects where YOU provide both the question AND the answer, like a mini-lesson:
   "questions": [
@@ -59,7 +61,7 @@ Format:
   "recommendedPath": ["ordered array of layer IDs to tackle first based on this project's priorities — e.g. for a fintech app, security and data come before scale"],
   "layers": {
     "intent": {
-      "questions": ["5 questions the developer MUST answer — plain strings for INPUT layers"],
+      "questions": [{"text": "question text", "hint": "what this is really asking and why it matters", "example": "realistic example answer using their project context"}, "...5 question objects for INPUT layers"],
       "buildSteps": [
         {
           "task": "Clear, actionable task description — what the developer needs to do",
@@ -74,8 +76,8 @@ Format:
       ],
       "insight": "1 strategic insight about this specific project that most developers miss"
     },
-    "architecture": { same structure as intent — INPUT layer, questions are plain strings },
-    "data": { same structure as intent — INPUT layer, questions are plain strings },
+    "architecture": { same structure as intent — INPUT layer, questions are {text, hint, example} objects },
+    "data": { same structure as intent — INPUT layer, questions are {text, hint, example} objects },
     "documentation": {
       ...same buildSteps + insight structure,
       "questions": [{"q": "question", "a": "answer", "tip": "practical tip"}, "...5 Q&A objects — EDUCATE layer"]
@@ -188,7 +190,7 @@ export function buildDeepenPrompt({ layerId, layerName, projectName, projectDesc
   // Build Q&A context from user's answers (input layers only)
   const qaContext = (originalData.questions || [])
     .map((q, i) => {
-      const qText = typeof q === "object" ? q.q : q;
+      const qText = typeof q === "object" ? (q.text || q.q) : q;
       const answer = userAnswers[`${layerId}-q${i}`];
       return answer?.trim() ? `Q: ${qText}\nA: ${answer.trim()}` : `Q: ${qText}\nA: (not answered)`;
     })
@@ -232,7 +234,7 @@ Respond ONLY with valid JSON. No markdown, no backticks, no explanation.
 Format (same structure as the original layer, return ONLY this one layer's data):
 {
   "questions": ${isInputLayer
-    ? `["5 NEW deeper follow-up questions based on their answers — push them further, plain strings"]`
+    ? `[{"text": "deeper follow-up question", "hint": "what this probes and why it matters now", "example": "example answer using context from their previous answers"}, "...5 NEW deeper question objects"]`
     : `[{"q": "question", "a": "detailed answer", "tip": "practical tip"}, "...5 NEW Q&A objects with deeper insights"]`},
   "buildSteps": [
     {

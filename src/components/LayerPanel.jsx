@@ -280,18 +280,53 @@ export default function LayerPanel({ layer, data, checked, onToggle, notes, onNo
             {(viewData.questions || []).map((q, i) => {
               const aKey = `${layer.id}-q${i}`;
               const hasAnswer = !!answers[aKey]?.trim();
+              // Support new {text, hint, example} format and legacy plain strings
+              const isRich = typeof q === "object" && q.text;
+              const qText = isRich ? q.text : String(q);
+              const hint = isRich ? q.hint : null;
+              const example = isRich ? q.example : null;
+              const showHint = answers[`${layer.id}-hint${i}`] === "open";
               return (
                 <div key={i} style={{ marginBottom: 12 }}>
                   <div style={{ padding: "13px 16px", background: hasAnswer ? `rgba(${rgb(layer.color)},0.06)` : "rgba(255,255,255,0.03)", border: `1px solid ${hasAnswer ? `rgba(${rgb(layer.color)},0.2)` : "rgba(255,255,255,0.06)"}`, borderRadius: "10px 10px 4px 4px", fontFamily: "JetBrains Mono,monospace", fontSize: 13, lineHeight: 1.6, color: "rgba(255,255,255,0.82)", display: "flex", alignItems: "flex-start", gap: 10 }}>
                     <span style={{ color: hasAnswer ? layer.color : "rgba(255,255,255,0.3)", fontSize: 10, fontWeight: "bold", marginTop: 2, flexShrink: 0 }}>{hasAnswer ? "✓" : "Q" + (i + 1)}</span>
-                    <span style={{ flex: 1 }}>{q}</span>
-                    {hasAnswer && <PromptBridgeButton question={q} answer={answers[aKey]} layerName={layer.full} projectName={projectName} aiToolName={aiToolName} color={layer.color} />}
+                    <span style={{ flex: 1 }}>{qText}</span>
+                    {hint && viewMode === "current" && (
+                      <button
+                        onClick={() => onAnswer(`${layer.id}-hint${i}`, showHint ? "" : "open")}
+                        title="Explain this question"
+                        style={{
+                          padding: "3px 8px", borderRadius: 6, cursor: "pointer", flexShrink: 0,
+                          background: showHint ? `rgba(${rgb(layer.color)},0.15)` : "rgba(255,255,255,0.05)",
+                          border: `1px solid ${showHint ? `rgba(${rgb(layer.color)},0.3)` : "rgba(255,255,255,0.08)"}`,
+                          fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
+                          color: showHint ? layer.color : "rgba(255,255,255,0.35)",
+                          transition: "all 0.2s",
+                        }}
+                      >
+                        {showHint ? "HIDE" : "EXPLAIN"}
+                      </button>
+                    )}
+                    {hasAnswer && <PromptBridgeButton question={qText} answer={answers[aKey]} layerName={layer.full} projectName={projectName} aiToolName={aiToolName} color={layer.color} />}
                   </div>
+                  {showHint && hint && viewMode === "current" && (
+                    <div style={{
+                      padding: "10px 16px 10px 38px",
+                      background: `rgba(${rgb(layer.color)},0.04)`,
+                      border: `1px solid rgba(${rgb(layer.color)},0.12)`,
+                      borderTop: "none",
+                      fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.55)", lineHeight: 1.7,
+                      animation: "fadeUp 0.2s ease both",
+                    }}>
+                      <span style={{ color: layer.color, fontSize: 9, letterSpacing: 1, marginRight: 8 }}>💡 WHAT THIS MEANS</span>
+                      {hint}
+                    </div>
+                  )}
                   {viewMode === "current" && (
                     <textarea
                       value={answers[aKey] || ""}
                       onChange={e => onAnswer(aKey, e.target.value)}
-                      placeholder="Type your answer here..."
+                      placeholder={example ? `e.g., ${example}` : "Type your answer here..."}
                       rows={2}
                       style={{ width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.02)", border: `1px solid ${hasAnswer ? `rgba(${rgb(layer.color)},0.15)` : "rgba(255,255,255,0.04)"}`, borderTop: "none", borderRadius: "0 0 10px 10px", padding: "10px 16px 10px 38px", fontFamily: "JetBrains Mono,monospace", fontSize: 12, color: "rgba(255,255,255,0.7)", lineHeight: 1.6, resize: "vertical", outline: "none", caretColor: layer.color, transition: "border-color 0.2s" }}
                     />
