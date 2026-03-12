@@ -30,6 +30,7 @@ export default function App() {
   const [checked, setChecked] = useState(() => loadSession()?.checked || {});
   const [notes, setNotes] = useState(() => loadSession()?.notes || {});
   const [answers, setAnswers] = useState(() => loadSession()?.answers || {});
+  const [_ProjectsVer, setProjectsVer] = useState(0);
 
   // Detect shared blueprint from URL on mount
   useEffect(() => {
@@ -204,6 +205,7 @@ export default function App() {
 
   function handleDeleteProject(id) {
     deleteProject(id);
+    setProjectsVer(v => v + 1);
     // If we deleted the active project, stay on onboarding
     if (id === projectId) {
       setProjectId(null);

@@ -137,6 +137,7 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
   });
   const [showKey, setShowKey] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(null);
 
   function selectModel(id) {
     setModel(id);
@@ -304,10 +305,26 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
                               </div>
                               <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "#E8C547" }}>{pct}%</span>
                             </div>
-                            <button onClick={e => { e.stopPropagation(); onDeleteProject(p.id); }}
-                              style={{ background: "none", border: "none", color: "rgba(255,255,255,0.1)", cursor: "pointer", fontSize: 11, padding: 2 }}
-                              onMouseEnter={e => e.currentTarget.style.color = "#FF5A5A"}
-                              onMouseLeave={e => e.currentTarget.style.color = "rgba(255,255,255,0.1)"}>×</button>
+                            {confirmingDelete === p.id ? (
+                              <div onClick={e => e.stopPropagation()} style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0, animation: "fadeUp 0.15s ease both" }}>
+                                <button onClick={() => { onDeleteProject(p.id); setConfirmingDelete(null); }}
+                                  style={{ padding: "2px 7px", borderRadius: 4, cursor: "pointer", background: "rgba(255,90,90,0.15)", border: "1px solid rgba(255,90,90,0.35)", fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "#FF5A5A", letterSpacing: 1, transition: "all 0.2s" }}>
+                                  DELETE
+                                </button>
+                                <button onClick={() => setConfirmingDelete(null)}
+                                  style={{ padding: "2px 7px", borderRadius: 4, cursor: "pointer", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.3)", letterSpacing: 1, transition: "all 0.2s" }}>
+                                  CANCEL
+                                </button>
+                              </div>
+                            ) : (
+                              <button onClick={e => { e.stopPropagation(); setConfirmingDelete(p.id); }}
+                                title="Delete project"
+                                style={{ background: "none", border: "none", color: "rgba(255,255,255,0.1)", cursor: "pointer", fontSize: 12, padding: 3, display: "flex", alignItems: "center", transition: "color 0.2s" }}
+                                onMouseEnter={e => e.currentTarget.style.color = "#FF5A5A"}
+                                onMouseLeave={e => e.currentTarget.style.color = "rgba(255,255,255,0.1)"}>
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+                              </button>
+                            )}
                           </div>
                         );
                       })}
