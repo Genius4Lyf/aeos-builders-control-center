@@ -9,21 +9,21 @@ export const PHASES = [
 
 export const LAYERS = [
   // PHASE 1: PLAN
-  { id: "intent", num: "01", name: "Intent", full: "Intent Layer", icon: "◎", color: "#E8C547", desc: "Why are we building this?", tag: "PROBLEM → PURPOSE → NORTH STAR", phase: "plan" },
-  { id: "architecture", num: "02", name: "Architecture", full: "Architecture Layer", icon: "⬡", color: "#4FC4CF", desc: "How will the system hold?", tag: "STRUCTURE → SCALE → STABILITY", phase: "plan" },
-  { id: "data", num: "03", name: "Data", full: "Data Layer", icon: "⬭", color: "#B39DDB", desc: "What flows through it?", tag: "CAPTURE → CLEAN → CAPITALIZE", phase: "plan" },
-  { id: "documentation", num: "04", name: "Docs", full: "Documentation Layer", icon: "▤", color: "#90CAF9", desc: "Can someone else understand this?", tag: "WRITE → REVIEW → MAINTAIN", phase: "plan" },
+  { id: "intent", num: "01", name: "Intent", full: "Intent Layer", icon: "◎", color: "#E8C547", desc: "Why are we building this?", tag: "PROBLEM → PURPOSE → NORTH STAR", phase: "plan", questionMode: "input" },
+  { id: "architecture", num: "02", name: "Architecture", full: "Architecture Layer", icon: "⬡", color: "#4FC4CF", desc: "How will the system hold?", tag: "STRUCTURE → SCALE → STABILITY", phase: "plan", questionMode: "input" },
+  { id: "data", num: "03", name: "Data", full: "Data Layer", icon: "⬭", color: "#B39DDB", desc: "What flows through it?", tag: "CAPTURE → CLEAN → CAPITALIZE", phase: "plan", questionMode: "input" },
+  { id: "documentation", num: "04", name: "Docs", full: "Documentation Layer", icon: "▤", color: "#90CAF9", desc: "Can someone else understand this?", tag: "WRITE → REVIEW → MAINTAIN", phase: "plan", questionMode: "educate" },
 
   // PHASE 2: BUILD
-  { id: "tooling", num: "05", name: "Workspace", full: "Workspace Setup", icon: "⚙", color: "#FFD54F", desc: "Is your dev environment set up like a pro?", tag: "IDE → TOOLS → AUTOMATE", phase: "build" },
-  { id: "ai_workflow", num: "06", name: "AI Workflow", full: "AI Workflow Layer", icon: "✦", color: "#CE93D8", desc: "How do you work WITH AI?", tag: "CONFIGURE → PROMPT → VERIFY", phase: "build" },
-  { id: "build", num: "07", name: "Build", full: "Build Layer", icon: "◈", color: "#7EE8A2", desc: "What gets shipped and when?", tag: "SPRINT → SHIP → ITERATE", phase: "build" },
-  { id: "testing", num: "08", name: "Testing", full: "Testing Layer", icon: "⬔", color: "#80DEEA", desc: "How do you prove it works?", tag: "UNIT → INTEGRATE → E2E", phase: "build" },
+  { id: "tooling", num: "05", name: "Workspace", full: "Workspace Setup", icon: "⚙", color: "#FFD54F", desc: "Is your dev environment set up like a pro?", tag: "IDE → TOOLS → AUTOMATE", phase: "build", questionMode: "educate" },
+  { id: "ai_workflow", num: "06", name: "AI Workflow", full: "AI Workflow Layer", icon: "✦", color: "#CE93D8", desc: "How do you work WITH AI?", tag: "CONFIGURE → PROMPT → VERIFY", phase: "build", questionMode: "educate" },
+  { id: "build", num: "07", name: "Build", full: "Build Layer", icon: "◈", color: "#7EE8A2", desc: "What gets shipped and when?", tag: "SPRINT → SHIP → ITERATE", phase: "build", questionMode: "educate" },
+  { id: "testing", num: "08", name: "Testing", full: "Testing Layer", icon: "⬔", color: "#80DEEA", desc: "How do you prove it works?", tag: "UNIT → INTEGRATE → E2E", phase: "build", questionMode: "educate" },
 
   // PHASE 3: SHIP
-  { id: "security", num: "09", name: "Security", full: "Security Layer", icon: "⛨", color: "#F48FB1", desc: "What could go wrong?", tag: "PROTECT → DETECT → RESPOND", phase: "ship" },
-  { id: "deployment", num: "10", name: "Deploy", full: "Deployment Layer", icon: "▲", color: "#A5D6A7", desc: "How does it reach users?", tag: "CI/CD → STAGE → RELEASE", phase: "ship" },
-  { id: "scale", num: "11", name: "Scale", full: "Scale Layer", icon: "◬", color: "#FF8A65", desc: "Will it survive success?", tag: "OBSERVE → OPTIMIZE → OPERATE", phase: "ship" },
+  { id: "security", num: "09", name: "Security", full: "Security Layer", icon: "⛨", color: "#F48FB1", desc: "What could go wrong?", tag: "PROTECT → DETECT → RESPOND", phase: "ship", questionMode: "educate" },
+  { id: "deployment", num: "10", name: "Deploy", full: "Deployment Layer", icon: "▲", color: "#A5D6A7", desc: "How does it reach users?", tag: "CI/CD → STAGE → RELEASE", phase: "ship", questionMode: "educate" },
+  { id: "scale", num: "11", name: "Scale", full: "Scale Layer", icon: "◬", color: "#FF8A65", desc: "Will it survive success?", tag: "OBSERVE → OPTIMIZE → OPERATE", phase: "ship", questionMode: "educate" },
 ];
 
 // ─── Layer Connections ─────────────────────────────────────────────

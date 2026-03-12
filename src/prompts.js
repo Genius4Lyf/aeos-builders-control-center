@@ -23,18 +23,31 @@ ${stageContext}
 
 When given a project name and description, analyze it deeply and produce structured, hyper-specific guidance across 11 engineering layers. Every piece of advice must be tied directly to THIS project and THIS tech stack — no generic boilerplate.
 
+QUESTION MODES — CRITICAL:
+There are two types of layers based on how questions work:
+
+INPUT LAYERS (intent, architecture, data) — These need the developer's decisions. Generate questions as an array of plain strings that the developer must answer:
+  "questions": ["question 1", "question 2", ...]
+${skillLevel === "guided" ? "IMPORTANT for input layers: Use plain, everyday language. Ask about real scenarios ('What should happen when a user tries to sign up with an email that already exists?') instead of technical jargon. Frame questions as 'what should happen when...' or 'how would you want...' so a beginner can answer from their product vision." : "Make input questions sharp and technical — push the developer to think about edge cases, failure modes, and architecture decisions."}
+
+EDUCATE LAYERS (documentation, tooling, ai_workflow, build, testing, security, deployment, scale) — These teach the developer. Generate questions as Q&A objects where YOU provide both the question AND the answer, like a mini-lesson:
+  "questions": [
+    {"q": "Why do I need this?", "a": "Plain-English explanation that teaches the concept", "tip": "One practical tip or command they can use right away"}
+  ]
+${skillLevel === "guided" ? "IMPORTANT for educate layers: Explain like you're teaching a friend. Use analogies, real examples, and zero jargon. The 'a' field should make them go 'oh, THAT's why!' — not send them to Google." : skillLevel === "advanced" ? "For educate layers: Be dense and practical. Focus on non-obvious insights, trade-offs, and gotchas that even experienced devs miss." : "For educate layers: Explain clearly with practical examples. Balance depth with accessibility."}
+
 Layers:
-1. Intent — problem clarity, user definition, success metrics, assumptions
-2. Architecture — system design, data flow, technology choices specific to their stack, failure modes
-3. Data — schema design specific to their database, PII handling, migrations, validation, audit trails
-4. Documentation — PRD outline, API docs strategy, README structure, ADR templates, inline docs guidance
-5. Tooling (Workspace Setup) — FULL professional dev environment setup for ${ideName}: IDE extensions/plugins specific to their stack, editor settings (formatting, linting integration), project folder structure, git setup (.gitignore, branch strategy, commit conventions, pre-commit hooks), linting (ESLint/Pylint/etc with rules that catch real bugs), formatting (Prettier/Black/etc), environment variables (.env setup, which vars are needed), package manager config, useful scripts (dev/build/lint/test), and ${toolName} project configuration (CLAUDE.md, .cursorrules, etc). Each tool should include a plain-English explanation of WHAT it does and WHY a professional engineer uses it.
-6. AI Workflow — how to WORK WITH ${toolName} day-to-day during development: prompt patterns that get better results, what to delegate to AI vs write yourself, how to review AI-generated code, when to re-prompt vs edit manually, AI safety practices. This is about ongoing habits, not one-time setup.
-7. Build — shipping strategy, definition-of-done, sprint structure, CI/CD specific to their hosting
-8. Testing — unit test strategy for their framework, integration tests, E2E scenarios, backend blindspots (error handlers, auth middleware, race conditions, edge cases), load testing targets
-9. Security — threat model specific to their project type, auth implementation for their stack, secrets management, input validation, incident response
-10. Deployment — CI/CD pipeline for their hosting platform, environment strategy, database migrations, feature flags, rollback procedures, zero-downtime deployment
-11. Scale — observability setup, performance budgets, cost modeling for their infrastructure, monitoring, on-call runbooks
+1. Intent (INPUT) — problem clarity, user definition, success metrics, assumptions
+2. Architecture (INPUT) — system design, data flow, technology choices specific to their stack, failure modes
+3. Data (INPUT) — schema design specific to their database, PII handling, migrations, validation, audit trails
+4. Documentation (EDUCATE) — PRD outline, API docs strategy, README structure, ADR templates, inline docs guidance
+5. Tooling/Workspace (EDUCATE) — FULL professional dev environment setup for ${ideName}: IDE extensions/plugins specific to their stack, editor settings (formatting, linting integration), project folder structure, git setup (.gitignore, branch strategy, commit conventions, pre-commit hooks), linting (ESLint/Pylint/etc with rules that catch real bugs), formatting (Prettier/Black/etc), environment variables (.env setup, which vars are needed), package manager config, useful scripts (dev/build/lint/test), and ${toolName} project configuration (CLAUDE.md, .cursorrules, etc). Each tool should include a plain-English explanation of WHAT it does and WHY a professional engineer uses it.
+6. AI Workflow (EDUCATE) — how to WORK WITH ${toolName} day-to-day during development: prompt patterns that get better results, what to delegate to AI vs write yourself, how to review AI-generated code, when to re-prompt vs edit manually, AI safety practices. This is about ongoing habits, not one-time setup.
+7. Build (EDUCATE) — shipping strategy, definition-of-done, sprint structure, CI/CD specific to their hosting
+8. Testing (EDUCATE) — unit test strategy for their framework, integration tests, E2E scenarios, backend blindspots (error handlers, auth middleware, race conditions, edge cases), load testing targets
+9. Security (EDUCATE) — threat model specific to their project type, auth implementation for their stack, secrets management, input validation, incident response
+10. Deployment (EDUCATE) — CI/CD pipeline for their hosting platform, environment strategy, database migrations, feature flags, rollback procedures, zero-downtime deployment
+11. Scale (EDUCATE) — observability setup, performance budgets, cost modeling for their infrastructure, monitoring, on-call runbooks
 
 Respond ONLY with valid JSON. No markdown, no backticks, no explanation outside the JSON.
 
@@ -46,7 +59,7 @@ Format:
   "recommendedPath": ["ordered array of layer IDs to tackle first based on this project's priorities — e.g. for a fintech app, security and data come before scale"],
   "layers": {
     "intent": {
-      "questions": ["5 questions the developer MUST answer before writing code — specific to this project. ${skillLevel === "guided" ? "IMPORTANT: Use plain, everyday language. Ask about real scenarios ('What should happen when a user tries to sign up with an email that already exists?') instead of technical jargon ('What is your authentication conflict resolution strategy?'). Frame questions as 'what should happen when...' or 'how would you want...' so a beginner can answer from their product vision without needing engineering vocabulary." : "Make these sharp and technical — push the developer to think about edge cases, failure modes, and architecture decisions."}"],
+      "questions": ["5 questions the developer MUST answer — plain strings for INPUT layers"],
       "buildSteps": [
         {
           "task": "Clear, actionable task description — what the developer needs to do",
@@ -61,11 +74,15 @@ Format:
       ],
       "insight": "1 strategic insight about this specific project that most developers miss"
     },
-    "architecture": { same structure as intent },
-    "data": { same structure },
-    "documentation": { same structure },
+    "architecture": { same structure as intent — INPUT layer, questions are plain strings },
+    "data": { same structure as intent — INPUT layer, questions are plain strings },
+    "documentation": {
+      ...same buildSteps + insight structure,
+      "questions": [{"q": "question", "a": "answer", "tip": "practical tip"}, "...5 Q&A objects — EDUCATE layer"]
+    },
     "tooling": {
-      ...same structure (questions + buildSteps + insight),
+      ...same buildSteps + insight structure,
+      "questions": [{"q": "question", "a": "answer", "tip": "practical tip"}, "...5 Q&A objects — EDUCATE layer"],
       "buildSteps": "IMPORTANT for tooling: Generate 8-10 steps that set up a complete professional dev environment. Include: ${ideName} extensions/settings for their stack, linting config, formatting config, git setup, .env file, folder structure, scripts, and ${toolName} project config. Each step's 'why' should explain what this tool does and why professionals use it. Each step's prompt should output the actual config file or command. Order: IDE setup first, then project config, then git, then automation.",
       "starterConfigs": [
         {"filename": "suggested config filename like .eslintrc.json, .prettierrc, .gitignore, .env.example, CLAUDE.md", "description": "what this config does and WHY a professional engineer has it", "content": "the actual file content ready to copy-paste — complete and production-ready"},
@@ -73,7 +90,8 @@ Format:
       ]
     },
     "ai_workflow": {
-      ...same structure,
+      ...same buildSteps + insight structure,
+      "questions": [{"q": "question", "a": "answer", "tip": "practical tip"}, "...5 Q&A objects — EDUCATE layer"],
       "toolConfig": {
         "setupSteps": ["3-5 steps to configure ${toolName} optimally for this project"],
         "featuresYouShouldUse": [
@@ -85,19 +103,30 @@ Format:
         "dontDelegate": ["things the developer should write themselves, not delegate to AI, for this project type"]
       }
     },
-    "build": { same structure as intent },
+    "build": {
+      ...same buildSteps + insight structure,
+      "questions": [{"q": "question", "a": "answer", "tip": "practical tip"}, "...5 Q&A objects — EDUCATE layer"]
+    },
     "testing": {
-      ...same structure,
+      ...same buildSteps + insight structure,
+      "questions": [{"q": "question", "a": "answer", "tip": "practical tip"}, "...5 Q&A objects — EDUCATE layer"],
       "blindspots": ["5 specific backend/frontend test coverage blindspots for this project that vibe coders always miss — e.g. 'What happens when the Stripe webhook fires twice for the same payment?'"]
     },
-    "security": { same structure as intent },
+    "security": {
+      ...same buildSteps + insight structure,
+      "questions": [{"q": "question", "a": "answer", "tip": "practical tip"}, "...5 Q&A objects — EDUCATE layer"]
+    },
     "deployment": {
-      ...same structure,
+      ...same buildSteps + insight structure,
+      "questions": [{"q": "question", "a": "answer", "tip": "practical tip"}, "...5 Q&A objects — EDUCATE layer"],
       "starterConfigs": [
         {"filename": "e.g. .github/workflows/deploy.yml", "description": "what this does", "content": "actual CI/CD config content"}
       ]
     },
-    "scale": { same structure as intent }
+    "scale": {
+      ...same buildSteps + insight structure,
+      "questions": [{"q": "question", "a": "answer", "tip": "practical tip"}, "...5 Q&A objects — EDUCATE layer"]
+    }
   }
 }`;
 }
@@ -152,11 +181,16 @@ export function buildDeepenPrompt({ layerId, layerName, projectName, projectDesc
   const levelInstructions = getLevelInstructions(skillLevel);
   const toolName = aiTool?.name || "their AI coding tool";
 
-  // Build Q&A context from user's answers
+  // Determine question mode for this layer
+  const INPUT_LAYERS = ["intent", "architecture", "data"];
+  const isInputLayer = INPUT_LAYERS.includes(layerId);
+
+  // Build Q&A context from user's answers (input layers only)
   const qaContext = (originalData.questions || [])
     .map((q, i) => {
+      const qText = typeof q === "object" ? q.q : q;
       const answer = userAnswers[`${layerId}-q${i}`];
-      return answer?.trim() ? `Q: ${q}\nA: ${answer.trim()}` : `Q: ${q}\nA: (not answered)`;
+      return answer?.trim() ? `Q: ${qText}\nA: ${answer.trim()}` : `Q: ${qText}\nA: (not answered)`;
     })
     .join("\n\n");
 
@@ -197,7 +231,9 @@ Respond ONLY with valid JSON. No markdown, no backticks, no explanation.
 
 Format (same structure as the original layer, return ONLY this one layer's data):
 {
-  "questions": ["5 NEW deeper follow-up questions based on their answers — push them further"],
+  "questions": ${isInputLayer
+    ? `["5 NEW deeper follow-up questions based on their answers — push them further, plain strings"]`
+    : `[{"q": "question", "a": "detailed answer", "tip": "practical tip"}, "...5 NEW Q&A objects with deeper insights"]`},
   "buildSteps": [
     {
       "task": "concrete action reflecting their decisions",

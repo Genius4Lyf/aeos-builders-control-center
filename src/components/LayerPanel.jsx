@@ -50,12 +50,14 @@ const DIFFICULTY_LABELS = {
 };
 
 export default function LayerPanel({ layer, data, checked, onToggle, notes, onNote, answers, onAnswer, onDeepenLayer, projectName, aiToolName, onNavigateLayer, guidedMode }) {
-  const [tab, setTab] = useState("questions");
+  const isEducateLayer = layer.questionMode === "educate";
+  const [tab, setTab] = useState(isEducateLayer ? "learn" : "questions");
   const [deepening, setDeepening] = useState(false);
   const [deepenError, setDeepenError] = useState(null);
   const [viewMode, setViewMode] = useState("current");
   const [verifyingStep, setVerifyingStep] = useState(null); // step index being verified
   const [expandedStep, setExpandedStep] = useState(null); // which step is expanded in full mode
+  const [expandedLearnQ, setExpandedLearnQ] = useState(null); // which learn Q is expanded
 
   const hasOriginal = !!data._original;
   const viewData = (viewMode === "original" && hasOriginal) ? { ...data, ...data._original } : data;
@@ -68,11 +70,16 @@ export default function LayerPanel({ layer, data, checked, onToggle, notes, onNo
   const legacySteps = !hasBuildSteps ? buildLegacySteps(viewData) : [];
   const allSteps = hasBuildSteps ? steps : legacySteps;
 
-  // Build tabs based on format
-  const tabs = [
-    { id: "questions", label: "Questions", icon: "?" },
-    { id: "tasks", label: "Tasks", icon: "⚡" },
-  ];
+  // Build tabs based on question mode
+  const tabs = isEducateLayer
+    ? [
+        { id: "learn", label: "Learn", icon: "📖" },
+        { id: "tasks", label: "Tasks", icon: "⚡" },
+      ]
+    : [
+        { id: "questions", label: "Questions", icon: "?" },
+        { id: "tasks", label: "Tasks", icon: "⚡" },
+      ];
 
   // Keep extra tabs for layer-specific content
   if (data.toolConfig || data._original?.toolConfig) tabs.push({ id: "toolConfig", label: "AI Setup", icon: "⚙" });
@@ -85,10 +92,10 @@ export default function LayerPanel({ layer, data, checked, onToggle, notes, onNo
   const doneTasks = allSteps.filter((_, i) => checked[`${layer.id}-${i}`]).length;
   const pct = totalTasks ? Math.round((doneTasks / totalTasks) * 100) : 0;
 
-  // Guided mode: lock tasks tab until at least 1 question answered
+  // Guided mode: lock tasks tab until at least 1 question answered (input layers only)
   const totalQuestions = data.questions?.length || 0;
-  const answeredQuestions = data.questions?.filter((_, i) => answers[`${layer.id}-q${i}`]?.trim()).length || 0;
-  const tasksLocked = guidedMode && totalQuestions > 0 && answeredQuestions === 0;
+  const answeredQuestions = isEducateLayer ? 0 : (data.questions?.filter((_, i) => answers[`${layer.id}-q${i}`]?.trim()).length || 0);
+  const tasksLocked = !isEducateLayer && guidedMode && totalQuestions > 0 && answeredQuestions === 0;
 
   // Find the first incomplete step (for guided sequential flow)
   const firstIncomplete = allSteps.findIndex((_, i) => !checked[`${layer.id}-${i}`]);
@@ -161,6 +168,75 @@ export default function LayerPanel({ layer, data, checked, onToggle, notes, onNo
 
       {/* Content */}
       <div style={{ padding: "20px 24px", maxHeight: 600, overflowY: "auto" }}>
+
+        {/* ─── Learn Tab (educate layers) ─── */}
+        {tab === "learn" && isEducateLayer && (
+          <>
+            <div style={{ marginBottom: 14, fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.25)", lineHeight: 1.6 }}>
+              {viewMode === "original"
+                ? "These were the original lessons before deepening."
+                : "Understand the WHY behind each task before you build. Click any question to expand."}
+            </div>
+            {(viewData.questions || []).map((item, i) => {
+              // Support both new Q&A format and legacy string format
+              const isQA = typeof item === "object" && item.q;
+              const question = isQA ? item.q : String(item);
+              const answer = isQA ? item.a : null;
+              const tip = isQA ? item.tip : null;
+              const isOpen = expandedLearnQ === i;
+
+              return (
+                <div key={i} style={{ marginBottom: 8 }}>
+                  <div
+                    onClick={() => setExpandedLearnQ(isOpen ? null : i)}
+                    style={{
+                      padding: "13px 16px",
+                      background: isOpen ? `rgba(${rgb(layer.color)},0.06)` : "rgba(255,255,255,0.03)",
+                      border: `1px solid ${isOpen ? `rgba(${rgb(layer.color)},0.2)` : "rgba(255,255,255,0.06)"}`,
+                      borderRadius: isOpen ? "10px 10px 0 0" : 10,
+                      cursor: "pointer",
+                      display: "flex", alignItems: "center", gap: 10,
+                      transition: "all 0.2s",
+                    }}
+                  >
+                    <span style={{ color: isOpen ? layer.color : "rgba(255,255,255,0.3)", fontSize: 10, fontWeight: "bold", flexShrink: 0, transition: "transform 0.2s", transform: isOpen ? "rotate(90deg)" : "none" }}>▶</span>
+                    <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 13, lineHeight: 1.6, color: "rgba(255,255,255,0.82)", flex: 1 }}>{question}</span>
+                    {answer && <span style={{ fontSize: 9, color: layer.color, fontFamily: "JetBrains Mono,monospace", flexShrink: 0 }}>EXPLAINED</span>}
+                  </div>
+                  {isOpen && answer && (
+                    <div style={{
+                      padding: "14px 16px", borderRadius: "0 0 10px 10px",
+                      background: `rgba(${rgb(layer.color)},0.04)`,
+                      border: `1px solid rgba(${rgb(layer.color)},0.15)`,
+                      borderTop: "none",
+                      animation: "fadeUp 0.2s ease both",
+                    }}>
+                      <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 12, color: "rgba(255,255,255,0.7)", lineHeight: 1.7, marginBottom: tip ? 10 : 0 }}>
+                        {answer}
+                      </div>
+                      {tip && (
+                        <div style={{ padding: "8px 12px", background: "rgba(232,197,71,0.06)", border: "1px solid rgba(232,197,71,0.15)", borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(232,197,71,0.8)", lineHeight: 1.6 }}>
+                          <span style={{ letterSpacing: 1, marginRight: 6 }}>💡 TIP</span> {tip}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {isOpen && !answer && (
+                    <div style={{
+                      padding: "14px 16px", borderRadius: "0 0 10px 10px",
+                      background: "rgba(255,255,255,0.02)",
+                      border: "1px solid rgba(255,255,255,0.06)",
+                      borderTop: "none",
+                      fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.3)", lineHeight: 1.6,
+                    }}>
+                      This lesson was generated in an older format. Re-generate your blueprint to get full Q&A lessons.
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </>
+        )}
 
         {/* Guided mode lock banner */}
         {tasksLocked && tab === "tasks" && (
