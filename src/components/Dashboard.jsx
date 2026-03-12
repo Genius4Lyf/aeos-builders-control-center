@@ -239,7 +239,7 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
   }));
 
   return (
-    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+    <div style={{ height: "100vh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
       {/* Topbar */}
       <div className="topbar-inner" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 24px", borderBottom: "1px solid rgba(255,255,255,0.06)", background: "rgba(10,10,15,0.92)", backdropFilter: "blur(20px)", position: "sticky", top: 0, zIndex: 100, gap: 12, flexWrap: "wrap" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -304,7 +304,7 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
         /* ─── GUIDED MODE ─── */
         <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}>
           {/* Progress Trail */}
-          <div className="guided-trail" data-tour="guided-trail" style={{ padding: "16px 24px 12px", borderBottom: "1px solid rgba(255,255,255,0.05)", overflowX: "auto" }}>
+          <div className="guided-trail" data-tour="guided-trail" style={{ padding: "16px 24px 12px", borderBottom: "1px solid rgba(255,255,255,0.05)", overflowX: "auto", flexShrink: 0 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 4, minWidth: "max-content" }}>
               {guidedPath.map((lid, i) => {
                 const l = LAYERS.find(x => x.id === lid);
@@ -343,7 +343,7 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
 
           {/* Smart Recommendations (guided mode) */}
           {recommendations.length > 0 && activeView === "layers" && (
-            <div style={{ padding: "8px 24px", borderBottom: "1px solid rgba(255,255,255,0.04)", display: "flex", alignItems: "center", gap: 8, overflowX: "auto" }}>
+            <div style={{ padding: "8px 24px", borderBottom: "1px solid rgba(255,255,255,0.04)", display: "flex", alignItems: "center", gap: 8, overflowX: "auto", flexShrink: 0 }}>
               <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.15)", letterSpacing: 2, flexShrink: 0 }}>NEXT UP</span>
               {recommendations.map(rec => (
                 <button
@@ -361,6 +361,43 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
               ))}
             </div>
           )}
+
+          {/* View Switcher Bar (always visible) */}
+          <div style={{ padding: "8px 24px", borderBottom: "1px solid rgba(255,255,255,0.04)", display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+            <button onClick={() => { setActiveView("layers"); }}
+              style={{
+                padding: "6px 14px", borderRadius: 7, cursor: "pointer",
+                background: activeView === "layers" ? `rgba(${rgb(layer?.color || "#E8C547")},0.1)` : "rgba(255,255,255,0.03)",
+                border: `1px solid ${activeView === "layers" ? `rgba(${rgb(layer?.color || "#E8C547")},0.25)` : "rgba(255,255,255,0.06)"}`,
+                fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
+                color: activeView === "layers" ? (layer?.color || "#E8C547") : "rgba(255,255,255,0.3)",
+                display: "flex", alignItems: "center", gap: 5, transition: "all 0.2s",
+              }}>
+              <span style={{ fontSize: 10 }}>{layer?.icon || "◎"}</span> {layer?.name?.toUpperCase() || "LAYER"}
+            </button>
+            <button onClick={() => setActiveView(activeView === "promptbuilder" ? "layers" : "promptbuilder")}
+              style={{
+                padding: "6px 14px", borderRadius: 7, cursor: "pointer",
+                background: activeView === "promptbuilder" ? "rgba(206,147,216,0.1)" : "rgba(255,255,255,0.03)",
+                border: `1px solid ${activeView === "promptbuilder" ? "rgba(206,147,216,0.25)" : "rgba(255,255,255,0.06)"}`,
+                fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
+                color: activeView === "promptbuilder" ? "#CE93D8" : "rgba(255,255,255,0.3)",
+                display: "flex", alignItems: "center", gap: 5, transition: "all 0.2s",
+              }}>
+              <span style={{ fontSize: 10 }}>✦</span> PROMPTS
+            </button>
+            <button onClick={() => setActiveView(activeView === "errorlab" ? "layers" : "errorlab")}
+              style={{
+                padding: "6px 14px", borderRadius: 7, cursor: "pointer",
+                background: activeView === "errorlab" ? "rgba(255,138,101,0.1)" : "rgba(255,255,255,0.03)",
+                border: `1px solid ${activeView === "errorlab" ? "rgba(255,138,101,0.25)" : "rgba(255,255,255,0.06)"}`,
+                fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
+                color: activeView === "errorlab" ? "#FF8A65" : "rgba(255,255,255,0.3)",
+                display: "flex", alignItems: "center", gap: 5, transition: "all 0.2s",
+              }}>
+              <span style={{ fontSize: 10 }}>💥</span> ERRORS
+            </button>
+          </div>
 
           {/* Guided Content */}
           <div data-tour="main-content" style={{ flex: 1, overflowY: "auto", padding: "24px 28px", maxWidth: 900, margin: "0 auto", width: "100%" }} className="dashboard-main">
@@ -390,30 +427,6 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                   >
                     ← PREV
                   </button>
-
-                  {/* Prompt Builder + Error Lab shortcuts */}
-                  <div style={{ display: "flex", gap: 6 }}>
-                    <button onClick={() => setActiveView(activeView === "promptbuilder" ? "layers" : "promptbuilder")}
-                      style={{
-                        padding: "10px 14px", borderRadius: 8, cursor: "pointer",
-                        background: activeView === "promptbuilder" ? "rgba(206,147,216,0.1)" : "rgba(255,255,255,0.03)",
-                        border: `1px solid ${activeView === "promptbuilder" ? "rgba(206,147,216,0.3)" : "rgba(255,255,255,0.06)"}`,
-                        fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
-                        color: activeView === "promptbuilder" ? "#CE93D8" : "rgba(255,255,255,0.3)",
-                      }}>
-                      {activeView === "promptbuilder" ? "← LAYER" : "PROMPTS"}
-                    </button>
-                    <button onClick={() => setActiveView(activeView === "errorlab" ? "layers" : "errorlab")}
-                      style={{
-                        padding: "10px 14px", borderRadius: 8, cursor: "pointer",
-                        background: activeView === "errorlab" ? "rgba(255,138,101,0.1)" : "rgba(255,255,255,0.03)",
-                        border: `1px solid ${activeView === "errorlab" ? "rgba(255,138,101,0.3)" : "rgba(255,255,255,0.06)"}`,
-                        fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
-                        color: activeView === "errorlab" ? "#FF8A65" : "rgba(255,255,255,0.3)",
-                      }}>
-                      {activeView === "errorlab" ? "← LAYER" : "ERRORS"}
-                    </button>
-                  </div>
 
                   <button
                     onClick={() => { if (guidedCurrent < guidedPath.length - 1) setActiveLayer(guidedPath[guidedCurrent + 1]); }}
@@ -488,7 +501,7 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
           {sidebarOpen && <div className="sidebar-backdrop" onClick={() => setSidebarOpen(false)} style={{ display: "none", position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", zIndex: 199 }} />}
 
           {/* Sidebar */}
-          <div className={`dashboard-sidebar ${sidebarOpen ? "open" : ""}`} data-tour="sidebar" style={{ width: 230, flexShrink: 0, borderRight: "1px solid rgba(255,255,255,0.05)", padding: "12px 0", display: "flex", flexDirection: "column", gap: 2, overflowY: "auto", background: "#0A0A0F" }}>
+          <div className={`dashboard-sidebar ${sidebarOpen ? "open" : ""}`} data-tour="sidebar" style={{ width: 230, flexShrink: 0, borderRight: "1px solid rgba(255,255,255,0.05)", padding: "12px 0", display: "flex", flexDirection: "column", gap: 2, overflowY: "auto", background: "#0A0A0F", position: "sticky", top: 57, height: "calc(100vh - 57px)", alignSelf: "flex-start" }}>
 
             {/* Core Risk */}
             {blueprint.coreRisk && (

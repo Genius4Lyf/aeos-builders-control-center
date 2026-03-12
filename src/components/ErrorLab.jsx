@@ -6,6 +6,17 @@ import { buildErrorPrompt } from "../prompts";
 
 const COLOR = "#FF8A65";
 
+const ERROR_TEMPLATES = [
+  { label: "TypeError", text: "TypeError: Cannot read properties of undefined (reading '" },
+  { label: "Module not found", text: "Module not found: Can't resolve '" },
+  { label: "CORS error", text: "Access to fetch at '' from origin '' has been blocked by CORS policy" },
+  { label: "Syntax error", text: "SyntaxError: Unexpected token " },
+  { label: "Network error", text: "ERR_CONNECTION_REFUSED" },
+  { label: "Build error", text: "Failed to compile.\n\n" },
+  { label: "DB error", text: "Error: connect ECONNREFUSED " },
+  { label: "Auth error", text: "401 Unauthorized: " },
+];
+
 export default function ErrorLab({ projectName, techStack, skillLevel, modelId, apiKey, onNavigateLayer }) {
   const [errorInput, setErrorInput] = useState("");
   const [analysis, setAnalysis] = useState(null);
@@ -18,6 +29,7 @@ export default function ErrorLab({ projectName, techStack, skillLevel, modelId, 
     } catch { return []; }
   });
   const [viewMode, setViewMode] = useState("input"); // input | result | history
+  const [selectedHistoryId, setSelectedHistoryId] = useState(null);
 
   async function analyzeError() {
     if (!errorInput.trim() || !apiKey) return;
@@ -77,8 +89,8 @@ export default function ErrorLab({ projectName, techStack, skillLevel, modelId, 
       setAnalysis(parsed);
       setViewMode("result");
 
-      // Save to history
-      const entry = { id: Date.now(), error: errorInput.trim().slice(0, 200), concept: parsed.concept?.name, relatedLayers: parsed.relatedLayers?.map(rl => rl.layerId).filter(Boolean) || [], timestamp: new Date().toISOString() };
+      // Save to history (store full result for re-viewing)
+      const entry = { id: Date.now(), error: errorInput.trim(), concept: parsed.concept?.name, fullResult: parsed, relatedLayers: parsed.relatedLayers?.map(rl => rl.layerId).filter(Boolean) || [], timestamp: new Date().toISOString() };
       const newHistory = [entry, ...history].slice(0, 50);
       setHistory(newHistory);
       try { localStorage.setItem("aeos_error_history", JSON.stringify(newHistory)); } catch { /* quota */ }
@@ -116,6 +128,33 @@ export default function ErrorLab({ projectName, techStack, skillLevel, modelId, 
       {/* Input / Result View */}
       {(viewMode === "input" || viewMode === "result") && !analysis && (
         <div>
+          <div style={{ marginBottom: 12, fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.25)", lineHeight: 1.6 }}>
+            Paste your error message, stack trace, or console output — AEOS will explain what went wrong, teach you the concept, and show you how to fix it.
+          </div>
+
+          {/* Quick-start error templates */}
+          {!errorInput && (
+            <div style={{ marginBottom: 12 }}>
+              <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.15)", letterSpacing: 2, marginBottom: 8 }}>COMMON ERRORS</div>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                {ERROR_TEMPLATES.map(t => (
+                  <button key={t.label} onClick={() => setErrorInput(t.text)}
+                    style={{
+                      padding: "5px 10px", borderRadius: 6, cursor: "pointer",
+                      background: "rgba(255,255,255,0.03)", border: `1px solid rgba(${rgb(COLOR)},0.12)`,
+                      fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.35)",
+                      transition: "all 0.2s",
+                    }}
+                    onMouseEnter={e => { e.currentTarget.style.background = `rgba(${rgb(COLOR)},0.08)`; e.currentTarget.style.color = COLOR; e.currentTarget.style.borderColor = `rgba(${rgb(COLOR)},0.3)`; }}
+                    onMouseLeave={e => { e.currentTarget.style.background = "rgba(255,255,255,0.03)"; e.currentTarget.style.color = "rgba(255,255,255,0.35)"; e.currentTarget.style.borderColor = `rgba(${rgb(COLOR)},0.12)`; }}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <textarea
             value={errorInput}
             onChange={e => setErrorInput(e.target.value)}
@@ -124,10 +163,18 @@ export default function ErrorLab({ projectName, techStack, skillLevel, modelId, 
             disabled={loading}
             style={{ width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.04)", border: `1px solid ${errorInput ? `rgba(${rgb(COLOR)},0.3)` : "rgba(255,255,255,0.08)"}`, borderRadius: 12, padding: "14px 16px", fontFamily: "JetBrains Mono,monospace", fontSize: 12, color: "rgba(255,255,255,0.8)", lineHeight: 1.6, outline: "none", resize: "vertical" }}
           />
+
+          {/* Character count */}
+          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 6, padding: "0 4px" }}>
+            <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.12)" }}>
+              {errorInput.length > 0 && `${errorInput.length} chars`}
+            </div>
+          </div>
+
           {apiError && <div style={{ marginTop: 10, padding: "10px 14px", background: "rgba(255,50,50,0.1)", border: "1px solid rgba(255,80,80,0.2)", borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "#FF8888" }}>{apiError}</div>}
           <button onClick={analyzeError} disabled={!errorInput.trim() || loading}
             style={{
-              width: "100%", marginTop: 14, padding: "14px",
+              width: "100%", marginTop: 10, padding: "14px",
               background: !errorInput.trim() || loading ? "rgba(255,255,255,0.06)" : `linear-gradient(135deg,${COLOR},#FF6E40)`,
               border: "none", borderRadius: 10,
               fontFamily: "Syne,sans-serif", fontSize: 13, fontWeight: 700, letterSpacing: 2,
@@ -260,45 +307,193 @@ export default function ErrorLab({ projectName, techStack, skillLevel, modelId, 
       {viewMode === "history" && (
         <div>
           {history.length === 0 ? (
-            <div style={{ textAlign: "center", padding: "40px 20px", fontFamily: "JetBrains Mono,monospace", fontSize: 12, color: "rgba(255,255,255,0.2)" }}>
-              No errors analyzed yet. Paste your first error above.
+            <div style={{ textAlign: "center", padding: "40px 20px" }}>
+              <div style={{ fontSize: 28, marginBottom: 12, opacity: 0.15 }}>💥</div>
+              <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 12, color: "rgba(255,255,255,0.2)", marginBottom: 4 }}>No errors analyzed yet</div>
+              <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.12)" }}>Paste your first error to get started</div>
             </div>
           ) : (
-            history.map(entry => (
-              <div key={entry.id} style={{ padding: "12px 16px", marginBottom: 6, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 10 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 12, color: "rgba(255,255,255,0.6)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entry.error}</div>
-                    {entry.concept && (
-                      <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "#CE93D8", marginTop: 4 }}>Concept: {entry.concept}</div>
+            <>
+              {/* History header with count + clear */}
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+                <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.2)", letterSpacing: 2 }}>
+                  {history.length} ERROR{history.length !== 1 ? "S" : ""} ANALYZED
+                </span>
+                <button
+                  onClick={() => { if (window.confirm("Clear all error history?")) { setHistory([]); localStorage.removeItem("aeos_error_history"); setSelectedHistoryId(null); } }}
+                  style={{ padding: "4px 10px", borderRadius: 5, cursor: "pointer", background: "rgba(255,80,80,0.06)", border: "1px solid rgba(255,80,80,0.15)", fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,80,80,0.5)", letterSpacing: 1, transition: "all 0.2s" }}
+                  onMouseEnter={e => { e.currentTarget.style.background = "rgba(255,80,80,0.12)"; e.currentTarget.style.color = "#FF6B6B"; }}
+                  onMouseLeave={e => { e.currentTarget.style.background = "rgba(255,80,80,0.06)"; e.currentTarget.style.color = "rgba(255,80,80,0.5)"; }}
+                >
+                  CLEAR ALL
+                </button>
+              </div>
+
+              {history.map(entry => {
+                const isExpanded = selectedHistoryId === entry.id;
+                const fr = entry.fullResult;
+                return (
+                  <div key={entry.id} style={{ marginBottom: 6, borderRadius: 10, border: `1px solid ${isExpanded ? `rgba(${rgb(COLOR)},0.25)` : "rgba(255,255,255,0.06)"}`, background: isExpanded ? `rgba(${rgb(COLOR)},0.04)` : "rgba(255,255,255,0.03)", transition: "all 0.2s" }}>
+                    {/* Entry summary row */}
+                    <div
+                      onClick={() => setSelectedHistoryId(isExpanded ? null : entry.id)}
+                      style={{ padding: "12px 16px", cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}
+                    >
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 12, color: "rgba(255,255,255,0.6)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entry.error?.slice(0, 200)}</div>
+                        {entry.concept && (
+                          <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "#CE93D8", marginTop: 4 }}>Concept: {entry.concept}</div>
+                        )}
+                      </div>
+                      <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6, flexShrink: 0 }}>
+                        <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.15)" }}>
+                          {new Date(entry.timestamp).toLocaleDateString()}
+                        </div>
+                        <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: isExpanded ? COLOR : "rgba(255,255,255,0.15)", letterSpacing: 1, transition: "color 0.2s" }}>
+                          {isExpanded ? "COLLAPSE ▲" : "VIEW ▼"}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Expanded full result */}
+                    {isExpanded && fr && (
+                      <div style={{ padding: "0 16px 14px", borderTop: `1px solid rgba(${rgb(COLOR)},0.1)`, animation: "fadeUp 0.2s ease both" }}>
+                        {/* What happened */}
+                        {fr.whatHappened && (
+                          <div style={{ marginTop: 12 }}>
+                            <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: COLOR, letterSpacing: 2 }}>WHAT HAPPENED</span>
+                            <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.65)", lineHeight: 1.6, marginTop: 6 }}>{fr.whatHappened}</div>
+                          </div>
+                        )}
+
+                        {/* Why */}
+                        {fr.whyItHappened && (
+                          <div style={{ marginTop: 10 }}>
+                            <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "#FFB347", letterSpacing: 2 }}>WHY IT HAPPENED</span>
+                            <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.6)", lineHeight: 1.6, marginTop: 6 }}>{fr.whyItHappened}</div>
+                          </div>
+                        )}
+
+                        {/* Fix steps */}
+                        {fr.fixSteps?.length > 0 && (
+                          <div style={{ marginTop: 10 }}>
+                            <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "#7EE8A2", letterSpacing: 2 }}>FIX STEPS</span>
+                            <div style={{ marginTop: 6 }}>
+                              {fr.fixSteps.map((step, i) => (
+                                <div key={i} style={{ display: "flex", gap: 8, marginBottom: 4, fontFamily: "JetBrains Mono,monospace", fontSize: 11, lineHeight: 1.5 }}>
+                                  <span style={{ color: "#7EE8A2", fontWeight: 700, flexShrink: 0 }}>{i + 1}.</span>
+                                  <span style={{ color: "rgba(255,255,255,0.6)" }}>{step}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* AI Prompt */}
+                        {fr.aiPrompt && (
+                          <div style={{ marginTop: 10 }}>
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                              <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "#4FC4CF", letterSpacing: 2 }}>AI PROMPT</span>
+                              <CopyButton text={fr.aiPrompt} color="#4FC4CF" />
+                            </div>
+                            <pre style={{ padding: "10px 12px", background: "rgba(0,0,0,0.25)", borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.55)", lineHeight: 1.6, whiteSpace: "pre-wrap", margin: 0, overflow: "auto", maxHeight: 150 }}>
+                              {fr.aiPrompt}
+                            </pre>
+                          </div>
+                        )}
+
+                        {/* Prevention tip */}
+                        {fr.preventionTip && (
+                          <div style={{ marginTop: 10, padding: "8px 12px", background: "rgba(232,197,71,0.05)", border: "1px solid rgba(232,197,71,0.12)", borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.55)", lineHeight: 1.5 }}>
+                            <span style={{ color: "#E8C547", marginRight: 8, fontSize: 8, letterSpacing: 2 }}>PREVENTION</span>{fr.preventionTip}
+                          </div>
+                        )}
+
+                        {/* Layer tags */}
+                        {entry.relatedLayers?.length > 0 && onNavigateLayer && (
+                          <div style={{ display: "flex", gap: 6, marginTop: 10, flexWrap: "wrap" }}>
+                            {entry.relatedLayers.map(lid => {
+                              const layer = LAYERS.find(l => l.id === lid);
+                              if (!layer) return null;
+                              return (
+                                <button key={lid} onClick={e => { e.stopPropagation(); onNavigateLayer(lid); }}
+                                  style={{
+                                    padding: "3px 8px", borderRadius: 5, cursor: "pointer",
+                                    background: `rgba(${rgb(layer.color)},0.08)`, border: `1px solid rgba(${rgb(layer.color)},0.2)`,
+                                    fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: layer.color,
+                                    display: "flex", alignItems: "center", gap: 4, transition: "all 0.2s",
+                                  }}
+                                >
+                                  <span style={{ fontSize: 10 }}>{layer.icon}</span> {layer.name}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        {/* Actions: Re-use error + Delete */}
+                        <div style={{ display: "flex", gap: 8, marginTop: 12, justifyContent: "flex-end" }}>
+                          <button
+                            onClick={e => { e.stopPropagation(); setErrorInput(entry.error || ""); setViewMode("input"); setAnalysis(null); setSelectedHistoryId(null); }}
+                            style={{
+                              padding: "6px 12px", borderRadius: 6, cursor: "pointer",
+                              background: `rgba(${rgb(COLOR)},0.08)`, border: `1px solid rgba(${rgb(COLOR)},0.2)`,
+                              fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: COLOR, letterSpacing: 1,
+                              transition: "all 0.2s",
+                            }}
+                            onMouseEnter={e => { e.currentTarget.style.background = `rgba(${rgb(COLOR)},0.15)`; }}
+                            onMouseLeave={e => { e.currentTarget.style.background = `rgba(${rgb(COLOR)},0.08)`; }}
+                          >
+                            RE-ANALYZE
+                          </button>
+                          <button
+                            onClick={e => {
+                              e.stopPropagation();
+                              const newHistory = history.filter(h => h.id !== entry.id);
+                              setHistory(newHistory);
+                              setSelectedHistoryId(null);
+                              try { localStorage.setItem("aeos_error_history", JSON.stringify(newHistory)); } catch { /* quota */ }
+                            }}
+                            style={{
+                              padding: "6px 12px", borderRadius: 6, cursor: "pointer",
+                              background: "rgba(255,80,80,0.06)", border: "1px solid rgba(255,80,80,0.15)",
+                              fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,80,80,0.5)", letterSpacing: 1,
+                              transition: "all 0.2s",
+                            }}
+                            onMouseEnter={e => { e.currentTarget.style.background = "rgba(255,80,80,0.12)"; e.currentTarget.style.color = "#FF6B6B"; }}
+                            onMouseLeave={e => { e.currentTarget.style.background = "rgba(255,80,80,0.06)"; e.currentTarget.style.color = "rgba(255,80,80,0.5)"; }}
+                          >
+                            DELETE
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Collapsed layer tags */}
+                    {!isExpanded && entry.relatedLayers?.length > 0 && onNavigateLayer && (
+                      <div style={{ padding: "0 16px 10px", display: "flex", gap: 6, flexWrap: "wrap" }}>
+                        {entry.relatedLayers.map(lid => {
+                          const layer = LAYERS.find(l => l.id === lid);
+                          if (!layer) return null;
+                          return (
+                            <button key={lid} onClick={e => { e.stopPropagation(); onNavigateLayer(lid); }}
+                              style={{
+                                padding: "3px 8px", borderRadius: 5, cursor: "pointer",
+                                background: `rgba(${rgb(layer.color)},0.08)`, border: `1px solid rgba(${rgb(layer.color)},0.2)`,
+                                fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: layer.color,
+                                display: "flex", alignItems: "center", gap: 4, transition: "all 0.2s",
+                              }}
+                            >
+                              <span style={{ fontSize: 10 }}>{layer.icon}</span> {layer.name}
+                            </button>
+                          );
+                        })}
+                      </div>
                     )}
                   </div>
-                  <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.15)", flexShrink: 0 }}>
-                    {new Date(entry.timestamp).toLocaleDateString()}
-                  </div>
-                </div>
-                {entry.relatedLayers?.length > 0 && onNavigateLayer && (
-                  <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
-                    {entry.relatedLayers.map(lid => {
-                      const layer = LAYERS.find(l => l.id === lid);
-                      if (!layer) return null;
-                      return (
-                        <button key={lid} onClick={() => onNavigateLayer(lid)}
-                          style={{
-                            padding: "3px 8px", borderRadius: 5, cursor: "pointer",
-                            background: `rgba(${rgb(layer.color)},0.08)`, border: `1px solid rgba(${rgb(layer.color)},0.2)`,
-                            fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: layer.color,
-                            display: "flex", alignItems: "center", gap: 4, transition: "all 0.2s",
-                          }}
-                        >
-                          <span style={{ fontSize: 10 }}>{layer.icon}</span> {layer.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            ))
+                );
+              })}
+            </>
           )}
         </div>
       )}
