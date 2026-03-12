@@ -132,13 +132,19 @@ export function exportMarkdown(name, blueprint, checked, notes, answers, layers,
       });
       lines.push("");
     }
-    if (d.checklist?.length) {
-      lines.push(`### Checklist`);
-      d.checklist.forEach((item, i) => {
-        const c = typeof item === "object" ? item : { text: item, priority: "important" };
+    const taskItems = d.buildSteps || d.checklist || [];
+    if (taskItems.length) {
+      lines.push(`### Tasks`);
+      taskItems.forEach((item, i) => {
         const done = checked[`${layer.id}-${i}`];
-        lines.push(`- [${done ? "x" : " "}] ${c.text || c}${c.priority ? ` _(${c.priority})_` : ""}`);
-        if (c.why) lines.push(`  > ${c.why}`);
+        if (d.buildSteps) {
+          lines.push(`- [${done ? "x" : " "}] ${item.task}${item.difficulty ? ` _(${item.difficulty})_` : ""}`);
+          if (item.why) lines.push(`  > ${item.why}`);
+        } else {
+          const c = typeof item === "object" ? item : { text: item, priority: "important" };
+          lines.push(`- [${done ? "x" : " "}] ${c.text || c}${c.priority ? ` _(${c.priority})_` : ""}`);
+          if (c.why) lines.push(`  > ${c.why}`);
+        }
       });
       lines.push("");
     }

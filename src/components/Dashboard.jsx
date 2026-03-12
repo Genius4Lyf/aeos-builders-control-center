@@ -34,9 +34,10 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
     const d = blueprint.layers?.[lid];
     if (!d) return { score: 0, checklist: 0, questions: 0, deepened: false, hasNotes: false, signals: [] };
 
-    // Checklist progress (40% weight)
-    const totalChecklist = d.checklist?.length || 0;
-    const doneChecklist = d.checklist?.filter((_, i) => checked[`${lid}-${i}`]).length || 0;
+    // Task progress (40% weight) — supports both buildSteps and legacy checklist
+    const taskItems = d.buildSteps || d.checklist || [];
+    const totalChecklist = taskItems.length;
+    const doneChecklist = taskItems.filter((_, i) => checked[`${lid}-${i}`]).length;
     const checklistPct = totalChecklist ? Math.round((doneChecklist / totalChecklist) * 100) : 0;
 
     // Questions answered (30% weight)
@@ -75,8 +76,8 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
     return "rgba(255,255,255,0.1)";
   }
 
-  const totalT = LAYERS.reduce((s, l) => s + (blueprint.layers?.[l.id]?.checklist?.length || 0), 0);
-  const doneT = LAYERS.reduce((s, l) => s + (blueprint.layers?.[l.id]?.checklist?.filter((_, i) => checked[`${l.id}-${i}`]).length || 0), 0);
+  const totalT = LAYERS.reduce((s, l) => { const d = blueprint.layers?.[l.id]; return s + (d?.buildSteps?.length || d?.checklist?.length || 0); }, 0);
+  const doneT = LAYERS.reduce((s, l) => { const d = blueprint.layers?.[l.id]; const items = d?.buildSteps || d?.checklist || []; return s + items.filter((_, i) => checked[`${l.id}-${i}`]).length; }, 0);
   const overall = totalT ? Math.round((doneT / totalT) * 100) : 0;
 
   // Overall health across all layers
@@ -371,7 +372,7 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                     {layer.desc} Start by answering the questions, then work through the checklist.
                   </div>
                 )}
-                {layer && <LayerPanel layer={layer} data={data} checked={checked} onToggle={onToggle} notes={notes} onNote={onNote} answers={answers} onAnswer={onAnswer} onDeepenLayer={onDeepenLayer} projectName={name} aiToolName={config?.aiToolName} onNavigateLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }} />}
+                {layer && <LayerPanel layer={layer} data={data} checked={checked} onToggle={onToggle} notes={notes} onNote={onNote} answers={answers} onAnswer={onAnswer} onDeepenLayer={onDeepenLayer} projectName={name} aiToolName={config?.aiToolName} onNavigateLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }} guidedMode={guidedMode} />}
 
                 {/* Prev/Next Navigation */}
                 <div data-tour="guided-nav" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 20, gap: 12 }}>

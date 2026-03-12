@@ -44,15 +44,18 @@ Format:
   "recommendedPath": ["ordered array of layer IDs to tackle first based on this project's priorities — e.g. for a fintech app, security and data come before scale"],
   "layers": {
     "intent": {
-      "questions": ["5 sharp questions the developer MUST answer before writing code — specific to this project"],
-      "prompts": ["3 ready-to-use prompt templates for ${toolName} with [PLACEHOLDERS] — tailored to this project"],
-      "redFlags": [
-        {"text": "specific red flag description", "severity": "critical|warning|info"},
-        ...4 total
-      ],
-      "checklist": [
-        {"text": "concrete, actionable checklist item", "priority": "critical|important|nice-to-have", "why": "1-2 sentence explanation of why this matters and what goes wrong if skipped"},
-        ...5 total
+      "questions": ["5 questions the developer MUST answer before writing code — specific to this project. ${skillLevel === "guided" ? "IMPORTANT: Use plain, everyday language. Ask about real scenarios ('What should happen when a user tries to sign up with an email that already exists?') instead of technical jargon ('What is your authentication conflict resolution strategy?'). Frame questions as 'what should happen when...' or 'how would you want...' so a beginner can answer from their product vision without needing engineering vocabulary." : "Make these sharp and technical — push the developer to think about edge cases, failure modes, and architecture decisions."}"],
+      "buildSteps": [
+        {
+          "task": "Clear, actionable task description — what the developer needs to do",
+          "prompt": "Ready-to-paste prompt for ${toolName} that accomplishes this task. Include specific project context, tech stack details, and reference any previous steps. The developer should be able to copy this directly into their AI tool and get working code.",
+          "why": "1-2 sentences explaining why this matters and what goes wrong if skipped",
+          "difficulty": "copy-paste|follow-along|think-first",
+          "verifyQuestion": "A short, specific question that forces the developer to look at the code they just generated and understand it. Not 'did you do it?' but 'What does X do when Y happens?' — something they can only answer by reading the code.",
+          "warning": "If there's a critical risk related to this specific step, state it here. Otherwise null.",
+          "seniorTip": "One sentence of advice a senior engineer would give about this step — a shortcut, a gotcha, or a best practice. Keep it brief and practical."
+        },
+        "...6-8 total steps, ordered in the correct build sequence for this layer. Each step's prompt should reference what was done in previous steps so the AI tool has context. ${skillLevel === "guided" ? "Use plain language in tasks and tips. Difficulty should lean toward copy-paste and follow-along." : skillLevel === "advanced" ? "Include advanced patterns and edge cases. More think-first steps." : "Mix of difficulties, practical and clear."}"
       ],
       "insight": "1 strategic insight about this specific project that most developers miss"
     },
@@ -182,9 +185,9 @@ ${qaContext}
 Based on these answers, generate a DEEPER, more specific version of this layer. Your new output should:
 1. Replace generic advice with hyper-specific guidance based on their answers
 2. Generate NEW questions that dig deeper based on what they revealed
-3. Update red flags based on risks their answers exposed
-4. Refine the checklist to reflect their actual decisions and constraints
-5. Provide more targeted AI prompts that incorporate their specific context
+3. Generate refined build steps with prompts that incorporate their specific context and answers
+4. Each build step's prompt should reference their actual decisions (e.g. "You chose Supabase for auth, so...")
+5. Verification questions should test understanding of their specific implementation
 6. Sharpen the insight based on what you now know
 
 Respond ONLY with valid JSON. No markdown, no backticks, no explanation.
@@ -192,14 +195,17 @@ Respond ONLY with valid JSON. No markdown, no backticks, no explanation.
 Format (same structure as the original layer, return ONLY this one layer's data):
 {
   "questions": ["5 NEW deeper follow-up questions based on their answers — push them further"],
-  "prompts": ["3 highly specific prompt templates for ${toolName} incorporating their answers — with [PLACEHOLDERS] only where truly needed"],
-  "redFlags": [
-    {"text": "specific risk based on their answers", "severity": "critical|warning|info"},
-    ...4 total
-  ],
-  "checklist": [
-    {"text": "concrete action item reflecting their decisions", "priority": "critical|important|nice-to-have", "why": "explanation tied to their specific situation"},
-    ...6 total
+  "buildSteps": [
+    {
+      "task": "concrete action reflecting their decisions",
+      "prompt": "highly specific prompt for ${toolName} incorporating their answers",
+      "why": "explanation tied to their specific situation",
+      "difficulty": "copy-paste|follow-along|think-first",
+      "verifyQuestion": "question that checks they understand what was built",
+      "warning": "risk specific to their answers, or null",
+      "seniorTip": "practical advice for this step"
+    },
+    ...6-8 total, ordered correctly, each referencing previous steps
   ],
   "insight": "1 sharp strategic insight based on what their answers reveal about this project"${layerId === "ai_workflow" ? `,
   "toolConfig": {

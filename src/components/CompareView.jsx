@@ -124,22 +124,27 @@ function LayerColumn({ layer, data, health, color, getHealthColor, onSelectLayer
         </div>
       )}
 
-      {/* Checklist summary */}
-      {data.checklist?.length > 0 && (
-        <div style={{ marginBottom: 14 }}>
-          <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.2)", letterSpacing: 2, marginBottom: 8 }}>CHECKLIST ({data.checklist.length} items)</div>
-          {data.checklist.map((item, i) => {
-            const c = typeof item === "object" ? item : { text: item, priority: "important" };
-            const priColors = { critical: "#FF5A5A", important: "#FFB347", "nice-to-have": "#64B5F6" };
-            return (
-              <div key={i} style={{ padding: "5px 0", display: "flex", alignItems: "center", gap: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.4)", borderBottom: "1px solid rgba(255,255,255,0.04)" }}>
-                <span style={{ color: priColors[c.priority] || "#9E9E9E", fontSize: 8 }}>{c.priority === "critical" ? "●" : c.priority === "important" ? "◐" : "○"}</span>
-                {c.text || item}
-              </div>
-            );
-          })}
-        </div>
-      )}
+      {/* Tasks summary */}
+      {(() => {
+        const items = data.buildSteps || data.checklist || [];
+        if (!items.length) return null;
+        const diffColors = { "copy-paste": "#7EE8A2", "follow-along": "#E8C547", "think-first": "#FF8A65", critical: "#FF5A5A", important: "#FFB347", "nice-to-have": "#64B5F6" };
+        return (
+          <div style={{ marginBottom: 14 }}>
+            <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.2)", letterSpacing: 2, marginBottom: 8 }}>TASKS ({items.length})</div>
+            {items.map((item, i) => {
+              const text = data.buildSteps ? item.task : (typeof item === "object" ? item.text : item);
+              const tag = data.buildSteps ? item.difficulty : (typeof item === "object" ? item.priority : "important");
+              return (
+                <div key={i} style={{ padding: "5px 0", display: "flex", alignItems: "center", gap: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.4)", borderBottom: "1px solid rgba(255,255,255,0.04)" }}>
+                  <span style={{ color: diffColors[tag] || "#9E9E9E", fontSize: 8 }}>●</span>
+                  {text}
+                </div>
+              );
+            })}
+          </div>
+        );
+      })()}
 
       {/* Go to layer */}
       <button
