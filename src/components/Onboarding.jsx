@@ -1,7 +1,6 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { MODELS, AI_TOOLS, IDES, TECH_STACKS, SKILL_LEVELS, PROJECT_STAGES, TEAM_SIZES, EXAMPLES, LAYERS } from "../constants";
 import { rgb } from "../utils";
-import { Label, PillSelector } from "./ui";
 
 function formatTimeAgo(ts) {
   const diff = Date.now() - ts;
@@ -15,22 +14,121 @@ function formatTimeAgo(ts) {
   return new Date(ts).toLocaleDateString();
 }
 
+// ─── Reusable micro-components ────────────────────────────────────
+
+function Pill({ selected, color, onClick, children, style: extra }) {
+  const c = color || "#E8C547";
+  return (
+    <button onClick={onClick} style={{
+      padding: "6px 12px", borderRadius: 6, cursor: "pointer", whiteSpace: "nowrap",
+      background: selected ? `rgba(${rgb(c)},0.15)` : "rgba(255,255,255,0.03)",
+      border: `1px solid ${selected ? c : "rgba(255,255,255,0.06)"}`,
+      fontFamily: "JetBrains Mono,monospace", fontSize: 10,
+      color: selected ? c : "rgba(255,255,255,0.4)",
+      transition: "all 0.2s", ...extra,
+    }}>
+      {children}
+    </button>
+  );
+}
+
+function SectionLabel({ children }) {
+  return (
+    <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.2)", letterSpacing: 2, marginBottom: 8, fontWeight: 600 }}>
+      {children}
+    </div>
+  );
+}
+
+function Card({ children, style: extra }) {
+  return (
+    <div style={{ padding: "16px 18px", background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 12, ...extra }}>
+      {children}
+    </div>
+  );
+}
+
+function StackDropdown({ label, value, options, onChange }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function close(e) { if (ref.current && !ref.current.contains(e.target)) setOpen(false); }
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+
+  const selected = options.find(o => o.name === value);
+
+  return (
+    <div ref={ref} style={{ flex: "1 1 0", position: "relative" }}>
+      <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.15)", letterSpacing: 1, marginBottom: 4 }}>{label}</div>
+      <button onClick={() => setOpen(!open)} style={{
+        width: "100%", boxSizing: "border-box", padding: "8px 28px 8px 10px", borderRadius: 6, cursor: "pointer", textAlign: "left",
+        background: value ? "rgba(232,197,71,0.08)" : "rgba(255,255,255,0.03)",
+        border: `1px solid ${open ? "rgba(232,197,71,0.4)" : value ? "rgba(232,197,71,0.25)" : "rgba(255,255,255,0.06)"}`,
+        fontFamily: "JetBrains Mono,monospace", fontSize: 10,
+        color: value ? "#E8C547" : "rgba(255,255,255,0.3)",
+        transition: "all 0.2s", position: "relative",
+      }}>
+        {selected?.name || "Select..."}
+        <span style={{ position: "absolute", right: 8, top: "50%", transform: `translateY(-50%) rotate(${open ? "180deg" : "0"})`, fontSize: 8, color: "rgba(255,255,255,0.2)", transition: "transform 0.2s" }}>▼</span>
+      </button>
+      {open && (
+        <div style={{
+          position: "absolute", top: "100%", left: 0, right: 0, marginTop: 4, zIndex: 50,
+          background: "rgba(15,15,25,0.98)", border: "1px solid rgba(255,255,255,0.1)",
+          borderRadius: 8, overflow: "hidden", boxShadow: "0 8px 32px rgba(0,0,0,0.5)",
+          backdropFilter: "blur(12px)", maxHeight: 220, overflowY: "auto",
+        }}>
+          {value && (
+            <button onClick={() => { onChange(""); setOpen(false); }} style={{
+              width: "100%", padding: "7px 12px", border: "none", borderBottom: "1px solid rgba(255,255,255,0.04)", cursor: "pointer", textAlign: "left",
+              background: "transparent", fontFamily: "JetBrains Mono,monospace", fontSize: 9,
+              color: "rgba(255,255,255,0.2)", transition: "all 0.15s",
+            }}
+              onMouseEnter={e => { e.currentTarget.style.background = "rgba(255,255,255,0.04)"; }}
+              onMouseLeave={e => { e.currentTarget.style.background = "transparent"; }}>
+              Clear selection
+            </button>
+          )}
+          {options.map(opt => {
+            const isSelected = opt.name === value;
+            return (
+              <button key={opt.id} onClick={() => { onChange(opt.name); setOpen(false); }} style={{
+                width: "100%", padding: "8px 12px", border: "none", cursor: "pointer", textAlign: "left",
+                background: isSelected ? "rgba(232,197,71,0.1)" : "transparent",
+                fontFamily: "JetBrains Mono,monospace", fontSize: 10,
+                color: isSelected ? "#E8C547" : "rgba(255,255,255,0.6)",
+                transition: "all 0.15s", display: "flex", alignItems: "center", justifyContent: "space-between",
+              }}
+                onMouseEnter={e => { if (!isSelected) e.currentTarget.style.background = "rgba(255,255,255,0.05)"; }}
+                onMouseLeave={e => { if (!isSelected) e.currentTarget.style.background = "transparent"; }}>
+                <span>{opt.name}</span>
+                {isSelected && <span style={{ fontSize: 9, color: "#E8C547" }}>✓</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Main Component ───────────────────────────────────────────────
+
 export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, defaultConfig, projects, onLoadProject, onDeleteProject }) {
   const [step, setStep] = useState(1);
 
-  // Step 1: Project details
   const [name, setName] = useState(defaultName || "");
   const [desc, setDesc] = useState(defaultDesc || "");
-
-  // Step 2: Context
   const [skillLevel, setSkillLevel] = useState(defaultConfig?.skillLevel || "guided");
   const [projectStage, setProjectStage] = useState(defaultConfig?.projectStage || "idea");
   const [teamSize, setTeamSize] = useState(defaultConfig?.teamSize || "solo");
   const [techStack, setTechStack] = useState(defaultConfig?.techStack || { frontend: "", backend: "", database: "", hosting: "" });
   const [aiTool, setAiTool] = useState(defaultConfig?.aiTool || "");
   const [ide, setIde] = useState(defaultConfig?.ide || "");
-
-  // Step 3: Model & API Key
   const [model, setModel] = useState(() => localStorage.getItem("aeos_last_model") || "gemini");
   const [apiKey, setApiKey] = useState(() => {
     const lastModel = localStorage.getItem("aeos_last_model") || "gemini";
@@ -52,480 +150,441 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
     localStorage.setItem(`aeos_key_${model}`, v);
   }
 
-  function updateStack(category, value) {
-    setTechStack(prev => ({ ...prev, [category]: prev[category] === value ? "" : value }));
-  }
-
   const selectedModel = MODELS.find(m => m.id === model);
   const selectedTool = AI_TOOLS.find(t => t.id === aiTool);
   const selectedIdeObj = IDES.find(t => t.id === ide);
   const ideHasBuiltInAI = !!selectedIdeObj?.builtInAI;
 
   const canGoStep2 = name.trim() && desc.trim();
-  const canGoStep3 = skillLevel && projectStage;
+  const hasApiKey = !!apiKey.trim() || !!import.meta.env[`VITE_${model.toUpperCase()}_API_KEY`];
+  const canGoStep3 = skillLevel && projectStage && hasApiKey;
+  const canSubmit = canGoStep2 && hasApiKey && !busy;
 
-  // API key format validation
   const keyValidation = (() => {
     const key = apiKey.trim();
     if (!key) return { valid: false, message: "", severity: "" };
     if (model === "gemini") {
-      if (key.length < 30) return { valid: false, message: "Key looks too short for Gemini", severity: "warning" };
-      if (key.startsWith("AIza")) return { valid: true, message: "Format looks correct", severity: "success" };
-      return { valid: false, message: "Gemini keys typically start with \"AIza\"", severity: "warning" };
+      if (key.length < 30) return { valid: false, message: "Too short", severity: "warning" };
+      if (key.startsWith("AIza")) return { valid: true, message: "Looks good", severity: "success" };
+      return { valid: false, message: "Should start with \"AIza\"", severity: "warning" };
     }
     if (model === "openai") {
-      if (key.startsWith("sk-") && key.length > 20) return { valid: true, message: "Format looks correct", severity: "success" };
-      if (!key.startsWith("sk-")) return { valid: false, message: "OpenAI keys start with \"sk-\"", severity: "warning" };
-      return { valid: false, message: "Key looks too short", severity: "warning" };
+      if (key.startsWith("sk-") && key.length > 20) return { valid: true, message: "Looks good", severity: "success" };
+      if (!key.startsWith("sk-")) return { valid: false, message: "Should start with \"sk-\"", severity: "warning" };
+      return { valid: false, message: "Too short", severity: "warning" };
     }
     if (model === "claude") {
-      if (key.startsWith("sk-ant-") && key.length > 20) return { valid: true, message: "Format looks correct", severity: "success" };
-      if (!key.startsWith("sk-ant-")) return { valid: false, message: "Claude keys start with \"sk-ant-\"", severity: "warning" };
-      return { valid: false, message: "Key looks too short", severity: "warning" };
+      if (key.startsWith("sk-ant-") && key.length > 20) return { valid: true, message: "Looks good", severity: "success" };
+      if (!key.startsWith("sk-ant-")) return { valid: false, message: "Should start with \"sk-ant-\"", severity: "warning" };
+      return { valid: false, message: "Too short", severity: "warning" };
     }
     return { valid: true, message: "", severity: "" };
   })();
 
-  const canSubmit = canGoStep2 && apiKey.trim() && !busy;
+  const resolvedAiToolName = (selectedTool && aiTool !== "none")
+    ? selectedTool.name
+    : ideHasBuiltInAI
+      ? `${selectedIdeObj.name} (built-in AI)`
+      : "AI coding tool";
 
   async function go() {
     if (!canSubmit) return;
     setBusy(true);
-    // Resolve AI tool name: standalone tool > IDE built-in AI > fallback
-    const resolvedAiToolName = (selectedTool && aiTool !== "none")
-      ? selectedTool.name
-      : ideHasBuiltInAI
-        ? `${selectedIdeObj.name} (built-in AI)`
-        : "AI coding tool";
     const config = {
-      skillLevel,
-      projectStage,
-      teamSize,
-      techStack,
+      skillLevel, projectStage, teamSize, techStack,
       aiTool: (aiTool && aiTool !== "none") ? aiTool : (ideHasBuiltInAI ? ide : ""),
       aiToolName: resolvedAiToolName,
-      ide,
-      ideName: selectedIdeObj?.name || "code editor",
+      ide, ideName: selectedIdeObj?.name || "code editor",
     };
     await onSubmit(name.trim(), desc.trim(), model, apiKey.trim(), config);
     setBusy(false);
   }
 
+  // ─── Step indicator (shared) ────────────────────────────────────
+  const stepIndicator = (
+    <div style={{ display: "flex", justifyContent: "center", gap: 6, marginBottom: 24 }}>
+      {[{ n: 1, label: "Project" }, { n: 2, label: "Context" }, { n: 3, label: "Review" }].map(s => (
+        <button key={s.n}
+          onClick={() => { if (s.n < step || (s.n === 2 && canGoStep2) || (s.n === 3 && canGoStep2 && canGoStep3)) setStep(s.n); }}
+          style={{
+            display: "flex", alignItems: "center", gap: 6, padding: "5px 14px",
+            background: step === s.n ? "rgba(232,197,71,0.12)" : "transparent",
+            border: `1px solid ${step === s.n ? "rgba(232,197,71,0.4)" : step > s.n ? "rgba(126,232,162,0.25)" : "rgba(255,255,255,0.05)"}`,
+            borderRadius: 8, cursor: "pointer", transition: "all 0.2s",
+          }}>
+          <div style={{
+            width: 18, height: 18, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center",
+            background: step > s.n ? "#7EE8A2" : step === s.n ? "#E8C547" : "rgba(255,255,255,0.08)",
+            fontFamily: "JetBrains Mono,monospace", fontSize: 8, fontWeight: 700,
+            color: step >= s.n ? "#0A0A0F" : "rgba(255,255,255,0.25)",
+          }}>
+            {step > s.n ? "✓" : s.n}
+          </div>
+          <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: step === s.n ? "#E8C547" : step > s.n ? "#7EE8A2" : "rgba(255,255,255,0.25)", letterSpacing: 1 }}>
+            {s.label}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+
   return (
-    <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: "40px 24px", position: "relative" }}>
-      <div style={{ position: "fixed", inset: 0, zIndex: 0, pointerEvents: "none", background: "radial-gradient(ellipse 80% 50% at 50% -10%, rgba(232,197,71,0.07) 0%, transparent 70%)" }} />
-      <div style={{ width: "100%", maxWidth: 700, position: "relative", zIndex: 1 }}>
-        {/* Logo */}
-        <div style={{ textAlign: "center", marginBottom: 40, animation: "fadeUp 0.7s ease both" }}>
-          <div style={{ display: "inline-flex", alignItems: "center", gap: 16, marginBottom: 18 }}>
-            <div style={{ width: 56, height: 56, background: "linear-gradient(135deg,#E8C547,#FF8A65)", borderRadius: 16, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 28, fontWeight: 900, color: "#0A0A0F", fontFamily: "Syne,sans-serif", boxShadow: "0 0 40px rgba(232,197,71,0.35)" }}>Æ</div>
-            <div style={{ textAlign: "left" }}>
-              <div style={{ fontFamily: "Syne,sans-serif", fontSize: 34, fontWeight: 800, color: "#fff", letterSpacing: 3, lineHeight: 1 }}>AEOS</div>
-              <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.28)", letterSpacing: 3, marginTop: 4 }}>BUILDER'S CONTROL CENTER</div>
-            </div>
-          </div>
-          <p style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 12, color: "rgba(255,255,255,0.35)", lineHeight: 1.8, maxWidth: 520, margin: "0 auto" }}>
-            Stop vibe-coding. Describe your project — AEOS generates your complete engineering blueprint across all 11 layers: planning, building, testing, deployment, and AI workflow mastery.
-          </p>
-        </div>
+    <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: "20px 5vw", position: "relative" }}>
+      <div style={{ position: "fixed", inset: 0, zIndex: 0, pointerEvents: "none", background: "radial-gradient(ellipse 80% 50% at 50% -10%, rgba(232,197,71,0.06) 0%, transparent 70%)" }} />
 
-        {/* Step Indicator */}
-        <div style={{ display: "flex", justifyContent: "center", gap: 8, marginBottom: 28, animation: "fadeUp 0.7s 0.1s ease both" }}>
-          {[
-            { n: 1, label: "Project" },
-            { n: 2, label: "Context" },
-            { n: 3, label: "Generate" },
-          ].map(s => (
-            <button
-              key={s.n}
-              onClick={() => { if (s.n < step || (s.n === 2 && canGoStep2) || (s.n === 3 && canGoStep2 && canGoStep3)) setStep(s.n); }}
-              style={{
-                display: "flex", alignItems: "center", gap: 8, padding: "8px 16px",
-                background: step === s.n ? "rgba(232,197,71,0.12)" : "rgba(255,255,255,0.03)",
-                border: `1px solid ${step === s.n ? "rgba(232,197,71,0.4)" : step > s.n ? "rgba(126,232,162,0.3)" : "rgba(255,255,255,0.06)"}`,
-                borderRadius: 8, cursor: "pointer", transition: "all 0.2s",
-              }}
-            >
-              <div style={{
-                width: 22, height: 22, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center",
-                background: step > s.n ? "#7EE8A2" : step === s.n ? "#E8C547" : "rgba(255,255,255,0.1)",
-                fontFamily: "JetBrains Mono,monospace", fontSize: 10, fontWeight: 700,
-                color: step >= s.n ? "#0A0A0F" : "rgba(255,255,255,0.3)",
-              }}>
-                {step > s.n ? "✓" : s.n}
-              </div>
-              <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: step === s.n ? "#E8C547" : step > s.n ? "#7EE8A2" : "rgba(255,255,255,0.3)", letterSpacing: 1 }}>
-                {s.label}
-              </span>
-            </button>
-          ))}
-        </div>
+      <div style={{ width: "100%", maxWidth: "80vw", position: "relative", zIndex: 1, animation: "fadeUp 0.5s ease both" }}>
 
-        {/* Saved Projects */}
-        {projects?.length > 0 && step === 1 && (
-          <div style={{ marginBottom: 20, animation: "fadeUp 0.5s 0.15s ease both" }}>
-            <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.2)", letterSpacing: 3, marginBottom: 10 }}>MY PROJECTS</div>
-            <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 4 }}>
-              {projects.map(p => {
-                const totalItems = LAYERS.reduce((s, l) => s + (p.blueprint?.layers?.[l.id]?.checklist?.length || 0), 0);
-                const doneItems = LAYERS.reduce((s, l) => s + (p.blueprint?.layers?.[l.id]?.checklist?.filter((_, i) => p.checked?.[`${l.id}-${i}`]).length || 0), 0);
-                const pct = totalItems ? Math.round((doneItems / totalItems) * 100) : 0;
-                const date = p.updatedAt || p.createdAt;
-                const timeAgo = date ? formatTimeAgo(date) : "";
-                return (
-                  <div key={p.id} style={{ flex: "0 0 200px", padding: "14px 16px", background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 12, cursor: "pointer", transition: "all 0.2s", position: "relative" }}
-                    onClick={() => onLoadProject(p)}
-                    onMouseEnter={e => { e.currentTarget.style.borderColor = "rgba(232,197,71,0.3)"; e.currentTarget.style.background = "rgba(232,197,71,0.05)"; }}
-                    onMouseLeave={e => { e.currentTarget.style.borderColor = "rgba(255,255,255,0.08)"; e.currentTarget.style.background = "rgba(255,255,255,0.03)"; }}
-                  >
-                    <button onClick={e => { e.stopPropagation(); onDeleteProject(p.id); }}
-                      style={{ position: "absolute", top: 8, right: 8, width: 20, height: 20, background: "transparent", border: "none", color: "rgba(255,255,255,0.15)", cursor: "pointer", fontFamily: "JetBrains Mono,monospace", fontSize: 12, borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center" }}
-                      onMouseEnter={e => e.currentTarget.style.color = "#FF5A5A"}
-                      onMouseLeave={e => e.currentTarget.style.color = "rgba(255,255,255,0.15)"}
-                    >×</button>
-                    <div style={{ fontFamily: "Syne,sans-serif", fontSize: 13, fontWeight: 700, color: "#fff", marginBottom: 4, paddingRight: 16, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</div>
-                    <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.25)", marginBottom: 8 }}>{timeAgo}</div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <div style={{ flex: 1, height: 3, background: "rgba(255,255,255,0.07)", borderRadius: 2 }}>
-                        <div style={{ width: `${pct}%`, height: "100%", background: pct === 100 ? "#7EE8A2" : "linear-gradient(90deg,#E8C547,#FF8A65)", borderRadius: 2, transition: "width 0.4s ease" }} />
-                      </div>
-                      <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: pct === 100 ? "#7EE8A2" : "#E8C547", flexShrink: 0 }}>{pct}%</span>
+        {error && <div style={{ marginBottom: 16, padding: "10px 14px", background: "rgba(255,50,50,0.1)", border: "1px solid rgba(255,80,80,0.2)", borderRadius: 10, fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "#FF8888", maxWidth: 600, margin: "0 auto 16px" }}>{error}</div>}
+
+        {/* ════════════════════════════════════════════════════════════════
+            STEP 1: PROJECT — Two-column split
+            ════════════════════════════════════════════════════════════════ */}
+        {step === 1 && (
+          <>
+            {stepIndicator}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1.4fr", gap: 28, alignItems: "start", animation: "fadeUp 0.4s ease both" }}>
+
+              {/* Left column — branding + examples */}
+              <div>
+                {/* Logo */}
+                <div style={{ marginBottom: 28 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 16 }}>
+                    <div style={{ width: 52, height: 52, background: "linear-gradient(135deg,#E8C547,#FF8A65)", borderRadius: 14, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 26, fontWeight: 900, color: "#0A0A0F", fontFamily: "Syne,sans-serif", boxShadow: "0 0 40px rgba(232,197,71,0.3)" }}>Æ</div>
+                    <div>
+                      <div style={{ fontFamily: "Syne,sans-serif", fontSize: 30, fontWeight: 800, color: "#fff", letterSpacing: 3, lineHeight: 1 }}>AEOS</div>
+                      <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.2)", letterSpacing: 3, marginTop: 3 }}>BUILDER'S CONTROL CENTER</div>
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Card */}
-        <div style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 20, padding: "32px 36px", animation: "fadeUp 0.5s ease both", backdropFilter: "blur(20px)" }}>
-          {error && <div style={{ marginBottom: 20, padding: "11px 14px", background: "rgba(255,50,50,0.1)", border: "1px solid rgba(255,80,80,0.2)", borderRadius: 10, fontFamily: "JetBrains Mono,monospace", fontSize: 12, color: "#FF8888" }}>{error}</div>}
-
-          {/* ─── STEP 1: Project Details ─── */}
-          {step === 1 && (
-            <div style={{ animation: "fadeUp 0.3s ease both" }}>
-              <div style={{ marginBottom: 22 }}>
-                <Label>PROJECT NAME</Label>
-                <input value={name} onChange={e => setName(e.target.value)}
-                  onKeyDown={e => e.key === "Enter" && canGoStep2 && setStep(2)}
-                  placeholder="e.g. NestPay, DevPulse, MindStack…" disabled={busy}
-                  style={{ width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.05)", border: `1px solid ${name ? "rgba(232,197,71,0.45)" : "rgba(255,255,255,0.08)"}`, borderRadius: 10, padding: "13px 16px", fontFamily: "Syne,sans-serif", fontSize: 20, fontWeight: 700, color: "#fff", outline: "none", transition: "border-color 0.2s", caretColor: "#E8C547" }}
-                />
-              </div>
-
-              <div style={{ marginBottom: 24 }}>
-                <Label>WHAT ARE YOU BUILDING?</Label>
-                <textarea value={desc} onChange={e => setDesc(e.target.value)} rows={5} disabled={busy}
-                  placeholder="Be specific. What problem does it solve? Who are the users? What's the core mechanic? What makes it hard? The more detail, the more precise AEOS gets."
-                  style={{ width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.05)", border: `1px solid ${desc ? "rgba(79,196,207,0.4)" : "rgba(255,255,255,0.08)"}`, borderRadius: 10, padding: "13px 16px", fontFamily: "JetBrains Mono,monospace", fontSize: 13, color: "rgba(255,255,255,0.85)", outline: "none", resize: "vertical", lineHeight: 1.7, transition: "border-color 0.2s", caretColor: "#4FC4CF" }}
-                />
-                <div style={{ textAlign: "right", marginTop: 5, fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: desc.length > 60 ? "rgba(79,196,207,0.6)" : "rgba(255,255,255,0.18)" }}>
-                  {desc.length} chars {desc.length > 60 ? "✓ good detail" : "· add more context"}
+                  <p style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.3)", lineHeight: 1.8, margin: 0 }}>
+                    Stop vibe-coding. Describe your project and AEOS generates a complete engineering blueprint across 11 layers — from intent to scale.
+                  </p>
                 </div>
-              </div>
 
-              {/* Examples */}
-              <div style={{ marginBottom: 24 }}>
-                <Label>QUICK START WITH AN EXAMPLE</Label>
-                <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                  {EXAMPLES.map(ex => (
-                    <button key={ex.name} disabled={busy}
-                      onClick={() => { setName(ex.name); setDesc(ex.desc); }}
-                      style={{ flex: "1 1 180px", padding: "12px 14px", background: name === ex.name ? "rgba(232,197,71,0.1)" : "rgba(255,255,255,0.03)", border: `1px solid ${name === ex.name ? "rgba(232,197,71,0.35)" : "rgba(255,255,255,0.08)"}`, borderRadius: 10, cursor: "pointer", transition: "all 0.2s", textAlign: "left" }}
-                      onMouseEnter={e => { if (name !== ex.name) { e.currentTarget.style.borderColor = "rgba(232,197,71,0.2)"; e.currentTarget.style.background = "rgba(255,255,255,0.05)"; } }}
-                      onMouseLeave={e => { if (name !== ex.name) { e.currentTarget.style.borderColor = "rgba(255,255,255,0.08)"; e.currentTarget.style.background = "rgba(255,255,255,0.03)"; } }}>
-                      <div style={{ fontFamily: "Syne,sans-serif", fontSize: 12, fontWeight: 700, color: name === ex.name ? "#E8C547" : "rgba(255,255,255,0.6)", marginBottom: 4 }}>{ex.name}</div>
-                      <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.25)", lineHeight: 1.5, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{ex.desc}</div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <button onClick={() => setStep(2)} disabled={!canGoStep2}
-                style={{ width: "100%", padding: "14px", background: canGoStep2 ? "linear-gradient(135deg,#E8C547,#FF8A65)" : "rgba(255,255,255,0.06)", border: "none", borderRadius: 12, fontFamily: "Syne,sans-serif", fontSize: 14, fontWeight: 700, color: canGoStep2 ? "#0A0A0F" : "rgba(255,255,255,0.22)", cursor: canGoStep2 ? "pointer" : "not-allowed", transition: "all 0.3s", letterSpacing: 2 }}>
-                NEXT: SET YOUR CONTEXT →
-              </button>
-            </div>
-          )}
-
-          {/* ─── STEP 2: Context ─── */}
-          {step === 2 && (
-            <div style={{ animation: "fadeUp 0.3s ease both" }}>
-              {/* Skill Level */}
-              <div style={{ marginBottom: 24 }}>
-                <Label>YOUR EXPERIENCE LEVEL</Label>
-                <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                  {SKILL_LEVELS.map(sl => (
-                    <button key={sl.id} onClick={() => setSkillLevel(sl.id)}
-                      style={{
-                        flex: "1 1 180px", padding: "14px", borderRadius: 12, cursor: "pointer", textAlign: "left",
-                        background: skillLevel === sl.id ? "rgba(232,197,71,0.12)" : "rgba(255,255,255,0.03)",
-                        border: `1px solid ${skillLevel === sl.id ? "#E8C547" : "rgba(255,255,255,0.08)"}`,
-                        transition: "all 0.2s",
-                      }}>
-                      <div style={{ fontSize: 20, marginBottom: 6 }}>{sl.icon}</div>
-                      <div style={{ fontFamily: "Syne,sans-serif", fontSize: 14, fontWeight: 700, color: skillLevel === sl.id ? "#fff" : "rgba(255,255,255,0.6)", marginBottom: 4 }}>{sl.name}</div>
-                      <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: skillLevel === sl.id ? "#E8C547" : "rgba(255,255,255,0.25)", lineHeight: 1.5 }}>{sl.tag}</div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Project Stage + Team Size row */}
-              <div style={{ display: "flex", gap: 20, marginBottom: 24, flexWrap: "wrap" }}>
-                <div style={{ flex: "1 1 220px" }}>
-                  <Label>PROJECT STAGE</Label>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                    {PROJECT_STAGES.map(ps => (
-                      <button key={ps.id} onClick={() => setProjectStage(ps.id)}
-                        style={{
-                          padding: "10px 14px", borderRadius: 8, cursor: "pointer", textAlign: "left",
-                          background: projectStage === ps.id ? "rgba(126,232,162,0.1)" : "rgba(255,255,255,0.03)",
-                          border: `1px solid ${projectStage === ps.id ? "rgba(126,232,162,0.4)" : "rgba(255,255,255,0.06)"}`,
-                          fontFamily: "JetBrains Mono,monospace", fontSize: 11,
-                          color: projectStage === ps.id ? "#7EE8A2" : "rgba(255,255,255,0.5)",
-                          transition: "all 0.2s", display: "flex", justifyContent: "space-between", alignItems: "center",
-                        }}>
-                        <span>{ps.name}</span>
-                        <span style={{ fontSize: 9, color: "rgba(255,255,255,0.2)" }}>{ps.desc}</span>
+                {/* Examples */}
+                <div>
+                  <SectionLabel>TRY AN EXAMPLE</SectionLabel>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    {EXAMPLES.map(ex => (
+                      <button key={ex.name} disabled={busy}
+                        onClick={() => { setName(ex.name); setDesc(ex.desc); }}
+                        style={{ padding: "12px 14px", background: name === ex.name ? "rgba(232,197,71,0.08)" : "rgba(255,255,255,0.02)", border: `1px solid ${name === ex.name ? "rgba(232,197,71,0.3)" : "rgba(255,255,255,0.06)"}`, borderRadius: 10, cursor: "pointer", transition: "all 0.2s", textAlign: "left" }}
+                        onMouseEnter={e => { if (name !== ex.name) e.currentTarget.style.borderColor = "rgba(232,197,71,0.15)"; }}
+                        onMouseLeave={e => { if (name !== ex.name) e.currentTarget.style.borderColor = "rgba(255,255,255,0.06)"; }}>
+                        <div style={{ fontFamily: "Syne,sans-serif", fontSize: 13, fontWeight: 700, color: name === ex.name ? "#E8C547" : "rgba(255,255,255,0.6)", marginBottom: 3 }}>{ex.name}</div>
+                        <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.25)", lineHeight: 1.5 }}>{ex.desc}</div>
                       </button>
                     ))}
                   </div>
                 </div>
-                <div style={{ flex: "0 0 160px" }}>
-                  <Label>TEAM SIZE</Label>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                    {TEAM_SIZES.map(ts => (
-                      <button key={ts.id} onClick={() => setTeamSize(ts.id)}
-                        style={{
-                          padding: "10px 14px", borderRadius: 8, cursor: "pointer", textAlign: "left",
-                          background: teamSize === ts.id ? "rgba(79,196,207,0.1)" : "rgba(255,255,255,0.03)",
-                          border: `1px solid ${teamSize === ts.id ? "rgba(79,196,207,0.4)" : "rgba(255,255,255,0.06)"}`,
-                          fontFamily: "JetBrains Mono,monospace", fontSize: 11,
-                          color: teamSize === ts.id ? "#4FC4CF" : "rgba(255,255,255,0.5)",
-                          transition: "all 0.2s",
-                        }}>
-                        {ts.name}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
 
-              {/* Tech Stack */}
-              <div style={{ marginBottom: 24 }}>
-                <Label>TECH STACK <span style={{ color: "rgba(255,255,255,0.15)", fontWeight: 400 }}>· select what you're using</span></Label>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-                  {Object.entries(TECH_STACKS).map(([cat, { label, options }]) => (
-                    <div key={cat}>
-                      <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.2)", letterSpacing: 2, marginBottom: 8 }}>{label.toUpperCase()}</div>
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
-                        {options.map(opt => (
-                          <button key={opt.id} onClick={() => updateStack(cat, opt.name)}
-                            style={{
-                              padding: "5px 10px", borderRadius: 6, cursor: "pointer",
-                              background: techStack[cat] === opt.name ? "rgba(232,197,71,0.12)" : "rgba(255,255,255,0.03)",
-                              border: `1px solid ${techStack[cat] === opt.name ? "rgba(232,197,71,0.4)" : "rgba(255,255,255,0.06)"}`,
-                              fontFamily: "JetBrains Mono,monospace", fontSize: 10,
-                              color: techStack[cat] === opt.name ? "#E8C547" : "rgba(255,255,255,0.4)",
-                              transition: "all 0.2s",
-                            }}>
-                            {opt.name}
-                          </button>
-                        ))}
-                      </div>
+                {/* Saved projects */}
+                {projects?.length > 0 && (
+                  <div style={{ marginTop: 20 }}>
+                    <SectionLabel>MY PROJECTS</SectionLabel>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                      {projects.map(p => {
+                        const totalItems = LAYERS.reduce((s, l) => s + (p.blueprint?.layers?.[l.id]?.buildSteps?.length || p.blueprint?.layers?.[l.id]?.checklist?.length || 0), 0);
+                        const doneItems = LAYERS.reduce((s, l) => {
+                          const count = p.blueprint?.layers?.[l.id]?.buildSteps?.length || p.blueprint?.layers?.[l.id]?.checklist?.length || 0;
+                          return s + Array.from({ length: count }).filter((_, i) => p.checked?.[`${l.id}-${i}`]).length;
+                        }, 0);
+                        const pct = totalItems ? Math.round((doneItems / totalItems) * 100) : 0;
+                        return (
+                          <div key={p.id} onClick={() => onLoadProject(p)}
+                            style={{ padding: "10px 14px", background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 8, cursor: "pointer", transition: "all 0.2s", display: "flex", alignItems: "center", gap: 10, position: "relative" }}
+                            onMouseEnter={e => e.currentTarget.style.borderColor = "rgba(232,197,71,0.25)"}
+                            onMouseLeave={e => e.currentTarget.style.borderColor = "rgba(255,255,255,0.06)"}>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ fontFamily: "Syne,sans-serif", fontSize: 11, fontWeight: 700, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</div>
+                              <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.2)" }}>{formatTimeAgo(p.updatedAt || p.createdAt)}</div>
+                            </div>
+                            <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                              <div style={{ width: 50, height: 3, background: "rgba(255,255,255,0.06)", borderRadius: 2 }}>
+                                <div style={{ width: `${pct}%`, height: "100%", background: pct === 100 ? "#7EE8A2" : "#E8C547", borderRadius: 2 }} />
+                              </div>
+                              <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "#E8C547" }}>{pct}%</span>
+                            </div>
+                            <button onClick={e => { e.stopPropagation(); onDeleteProject(p.id); }}
+                              style={{ background: "none", border: "none", color: "rgba(255,255,255,0.1)", cursor: "pointer", fontSize: 11, padding: 2 }}
+                              onMouseEnter={e => e.currentTarget.style.color = "#FF5A5A"}
+                              onMouseLeave={e => e.currentTarget.style.color = "rgba(255,255,255,0.1)"}>×</button>
+                          </div>
+                        );
+                      })}
                     </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* IDE / Code Editor */}
-              <div style={{ marginBottom: 24 }}>
-                <Label>YOUR CODE EDITOR <span style={{ color: "rgba(255,255,255,0.15)", fontWeight: 400 }}>· where do you write code?</span></Label>
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  {IDES.map(t => (
-                    <button key={t.id} onClick={() => {
-                      const newIde = ide === t.id ? "" : t.id;
-                      setIde(newIde);
-                      // If deselecting or selecting non-AI IDE, clear "none" AI tool choice
-                      if (!newIde || !t.builtInAI) {
-                        if (aiTool === "none") setAiTool("");
-                      }
-                    }}
-                      style={{
-                        padding: "10px 14px", borderRadius: 10, cursor: "pointer",
-                        background: ide === t.id ? `rgba(${rgb(t.color)},0.12)` : "rgba(255,255,255,0.03)",
-                        border: `1px solid ${ide === t.id ? t.color : "rgba(255,255,255,0.06)"}`,
-                        transition: "all 0.2s", display: "flex", alignItems: "center", gap: 8,
-                      }}>
-                      <span style={{ fontSize: 16, color: ide === t.id ? t.color : "rgba(255,255,255,0.3)" }}>{t.icon}</span>
-                      <div style={{ textAlign: "left" }}>
-                        <div style={{ fontFamily: "Syne,sans-serif", fontSize: 11, fontWeight: 700, color: ide === t.id ? "#fff" : "rgba(255,255,255,0.5)", display: "flex", alignItems: "center", gap: 6 }}>
-                          {t.name}
-                          {t.builtInAI && <span style={{ padding: "1px 5px", borderRadius: 3, background: "rgba(126,232,162,0.12)", border: "1px solid rgba(126,232,162,0.25)", fontFamily: "JetBrains Mono,monospace", fontSize: 7, color: "#7EE8A2", letterSpacing: 1 }}>AI BUILT-IN</span>}
-                        </div>
-                        <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.2)" }}>{t.desc}</div>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-                {ideHasBuiltInAI && (
-                  <div style={{ marginTop: 8, padding: "8px 12px", background: "rgba(126,232,162,0.06)", border: "1px solid rgba(126,232,162,0.15)", borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(126,232,162,0.7)", lineHeight: 1.6 }}>
-                    {selectedIdeObj.name} has built-in AI — AEOS will generate setup and prompts for it. You can also pick a standalone AI tool below if you use one alongside it.
                   </div>
                 )}
               </div>
 
-              {/* AI Coding Tool */}
-              <div style={{ marginBottom: 28 }}>
-                <Label>
-                  {ideHasBuiltInAI ? "STANDALONE AI TOOL" : "YOUR AI CODING TOOL"}
-                  {" "}<span style={{ color: "rgba(255,255,255,0.15)", fontWeight: 400 }}>
-                    {ideHasBuiltInAI ? "· use anything alongside your editor?" : "· what do you build with?"}
-                  </span>
-                </Label>
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  {AI_TOOLS.filter(t => !ideHasBuiltInAI ? t.id !== "none" : true).map(t => (
-                    <button key={t.id} onClick={() => setAiTool(aiTool === t.id ? "" : t.id)}
-                      style={{
-                        padding: "10px 14px", borderRadius: 10, cursor: "pointer",
-                        background: aiTool === t.id ? `rgba(${rgb(t.color)},0.12)` : "rgba(255,255,255,0.03)",
-                        border: `1px solid ${aiTool === t.id ? t.color : "rgba(255,255,255,0.06)"}`,
-                        transition: "all 0.2s", display: "flex", alignItems: "center", gap: 8,
-                      }}>
-                      <span style={{ fontSize: 16, color: aiTool === t.id ? t.color : "rgba(255,255,255,0.3)" }}>{t.icon}</span>
-                      <div style={{ textAlign: "left" }}>
-                        <div style={{ fontFamily: "Syne,sans-serif", fontSize: 11, fontWeight: 700, color: aiTool === t.id ? "#fff" : "rgba(255,255,255,0.5)" }}>{t.name}</div>
-                        <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.2)" }}>{t.desc}</div>
-                      </div>
-                    </button>
-                  ))}
+              {/* Right column — form */}
+              <Card style={{ padding: "28px 32px", background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 16 }}>
+                <div style={{ marginBottom: 20 }}>
+                  <SectionLabel>PROJECT NAME</SectionLabel>
+                  <input value={name} onChange={e => setName(e.target.value)}
+                    onKeyDown={e => e.key === "Enter" && canGoStep2 && setStep(2)}
+                    placeholder="e.g. StudyBuddy, SplitEasy, FitLog…" disabled={busy}
+                    style={{ width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.04)", border: `1px solid ${name ? "rgba(232,197,71,0.4)" : "rgba(255,255,255,0.06)"}`, borderRadius: 10, padding: "14px 18px", fontFamily: "Syne,sans-serif", fontSize: 20, fontWeight: 700, color: "#fff", outline: "none", transition: "border-color 0.2s", caretColor: "#E8C547" }}
+                  />
                 </div>
+
+                <div style={{ marginBottom: 20 }}>
+                  <SectionLabel>WHAT ARE YOU BUILDING?</SectionLabel>
+                  <textarea value={desc} onChange={e => setDesc(e.target.value)} rows={6} disabled={busy}
+                    placeholder="Be specific. What problem does it solve? Who are the users? What's the core feature? The more detail you give, the more precise your blueprint will be."
+                    style={{ width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.04)", border: `1px solid ${desc ? "rgba(79,196,207,0.35)" : "rgba(255,255,255,0.06)"}`, borderRadius: 10, padding: "14px 18px", fontFamily: "JetBrains Mono,monospace", fontSize: 12, color: "rgba(255,255,255,0.85)", outline: "none", resize: "vertical", lineHeight: 1.7, transition: "border-color 0.2s", caretColor: "#4FC4CF" }}
+                  />
+                  <div style={{ textAlign: "right", marginTop: 5, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: desc.length > 60 ? "rgba(79,196,207,0.6)" : "rgba(255,255,255,0.15)" }}>
+                    {desc.length} chars {desc.length > 60 ? "✓ good detail" : "· add more context"}
+                  </div>
+                </div>
+
+                <button onClick={() => setStep(2)} disabled={!canGoStep2}
+                  style={{ width: "100%", padding: "14px", background: canGoStep2 ? "linear-gradient(135deg,#E8C547,#FF8A65)" : "rgba(255,255,255,0.05)", border: "none", borderRadius: 10, fontFamily: "Syne,sans-serif", fontSize: 14, fontWeight: 700, color: canGoStep2 ? "#0A0A0F" : "rgba(255,255,255,0.2)", cursor: canGoStep2 ? "pointer" : "not-allowed", transition: "all 0.3s", letterSpacing: 2, boxShadow: canGoStep2 ? "0 0 25px rgba(232,197,71,0.2)" : "none" }}>
+                  NEXT: SET YOUR CONTEXT →
+                </button>
+              </Card>
+            </div>
+          </>
+        )}
+
+        {/* ════════════════════════════════════════════════════════════════
+            STEP 2: CONTEXT — Card grid, no scrolling
+            ════════════════════════════════════════════════════════════════ */}
+        {step === 2 && (
+          <>
+            {stepIndicator}
+            <div style={{ animation: "fadeUp 0.4s ease both" }}>
+
+              {/* Top row: 3 cards side by side */}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1.3fr 0.7fr", gap: 12, marginBottom: 12 }}>
+                {/* Experience */}
+                <Card>
+                  <SectionLabel>EXPERIENCE</SectionLabel>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                    {SKILL_LEVELS.map(sl => (
+                      <Pill key={sl.id} selected={skillLevel === sl.id} color="#E8C547" onClick={() => setSkillLevel(sl.id)}
+                        style={{ width: "100%", textAlign: "left", display: "flex", alignItems: "center", gap: 8 }}>
+                        <span style={{ fontSize: 14 }}>{sl.icon}</span>
+                        <div>
+                          <div style={{ fontSize: 11, fontWeight: 600 }}>{sl.name}</div>
+                          <div style={{ fontSize: 8, opacity: 0.6, whiteSpace: "normal", marginTop: 1 }}>{sl.tag}</div>
+                        </div>
+                      </Pill>
+                    ))}
+                  </div>
+                </Card>
+
+                {/* Stage */}
+                <Card>
+                  <SectionLabel>PROJECT STAGE</SectionLabel>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5 }}>
+                    {PROJECT_STAGES.map(ps => (
+                      <Pill key={ps.id} selected={projectStage === ps.id} color="#7EE8A2" onClick={() => setProjectStage(ps.id)}
+                        style={{ textAlign: "left", padding: "8px 10px" }}>
+                        <div style={{ fontSize: 11, fontWeight: 600 }}>{ps.name}</div>
+                        <div style={{ fontSize: 8, opacity: 0.6, whiteSpace: "normal", marginTop: 1 }}>{ps.desc}</div>
+                      </Pill>
+                    ))}
+                  </div>
+                </Card>
+
+                {/* Team */}
+                <Card>
+                  <SectionLabel>TEAM</SectionLabel>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                    {TEAM_SIZES.map(ts => (
+                      <Pill key={ts.id} selected={teamSize === ts.id} color="#4FC4CF" onClick={() => setTeamSize(ts.id)}
+                        style={{ width: "100%", textAlign: "center" }}>
+                        {ts.name}
+                      </Pill>
+                    ))}
+                  </div>
+                </Card>
               </div>
 
-              <div style={{ display: "flex", gap: 12 }}>
+              {/* Tech Stack row */}
+              <Card style={{ marginBottom: 12 }}>
+                <SectionLabel>TECH STACK</SectionLabel>
+                <div style={{ display: "flex", gap: 12 }}>
+                  {Object.entries(TECH_STACKS).map(([cat, { label, options }]) => (
+                    <StackDropdown key={cat} label={label} value={techStack[cat]} options={options}
+                      onChange={v => setTechStack(prev => ({ ...prev, [cat]: v }))} />
+                  ))}
+                </div>
+              </Card>
+
+              {/* Editor + AI Tool — two columns */}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 12 }}>
+                <Card>
+                  <SectionLabel>CODE EDITOR</SectionLabel>
+                  <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
+                    {IDES.map(t => (
+                      <Pill key={t.id} selected={ide === t.id} color={t.color}
+                        onClick={() => {
+                          const nv = ide === t.id ? "" : t.id;
+                          setIde(nv);
+                          if (!nv || !t.builtInAI) { if (aiTool === "none") setAiTool(""); }
+                        }}>
+                        {t.icon} {t.name}
+                        {t.builtInAI && <span style={{ marginLeft: 3, fontSize: 7, opacity: 0.7 }}>AI</span>}
+                      </Pill>
+                    ))}
+                  </div>
+                </Card>
+
+                <Card>
+                  <SectionLabel>{ideHasBuiltInAI ? `AI TOOL · ${selectedIdeObj.name} has built-in AI` : "AI CODING TOOL"}</SectionLabel>
+                  <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
+                    {AI_TOOLS.filter(t => !ideHasBuiltInAI ? t.id !== "none" : true).map(t => (
+                      <Pill key={t.id} selected={aiTool === t.id} color={t.color}
+                        onClick={() => setAiTool(aiTool === t.id ? "" : t.id)}>
+                        {t.icon} {t.name}
+                      </Pill>
+                    ))}
+                  </div>
+                </Card>
+              </div>
+
+              {/* Blueprint AI + Nav — all in one row */}
+              <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
                 <button onClick={() => setStep(1)}
-                  style={{ padding: "14px 20px", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 12, fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.4)", cursor: "pointer", letterSpacing: 2 }}>
+                  style={{ padding: "10px 16px", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.3)", cursor: "pointer", letterSpacing: 1, flexShrink: 0 }}>
                   ← BACK
                 </button>
-                <button onClick={() => setStep(3)} disabled={!canGoStep3}
-                  style={{ flex: 1, padding: "14px", background: canGoStep3 ? "linear-gradient(135deg,#E8C547,#FF8A65)" : "rgba(255,255,255,0.06)", border: "none", borderRadius: 12, fontFamily: "Syne,sans-serif", fontSize: 14, fontWeight: 700, color: canGoStep3 ? "#0A0A0F" : "rgba(255,255,255,0.22)", cursor: canGoStep3 ? "pointer" : "not-allowed", transition: "all 0.3s", letterSpacing: 2 }}>
-                  NEXT: CONNECT AI →
-                </button>
-              </div>
-            </div>
-          )}
 
-          {/* ─── STEP 3: Model & Generate ─── */}
-          {step === 3 && (
-            <div style={{ animation: "fadeUp 0.3s ease both" }}>
-              {/* Summary */}
-              <div style={{ padding: "14px 18px", marginBottom: 24, background: "rgba(232,197,71,0.06)", border: "1px solid rgba(232,197,71,0.14)", borderRadius: 12 }}>
-                <div style={{ fontFamily: "Syne,sans-serif", fontSize: 16, fontWeight: 700, color: "#fff", marginBottom: 6 }}>{name}</div>
-                <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.4)", lineHeight: 1.6 }}>
-                  {desc.slice(0, 120)}{desc.length > 120 ? "…" : ""}
-                </div>
-                <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
-                  {[
-                    SKILL_LEVELS.find(s => s.id === skillLevel)?.name,
-                    PROJECT_STAGES.find(s => s.id === projectStage)?.name,
-                    TEAM_SIZES.find(s => s.id === teamSize)?.name,
-                    techStack.frontend, techStack.backend, techStack.database, techStack.hosting,
-                    selectedIdeObj?.name,
-                    (aiTool && aiTool !== "none") ? (AI_TOOLS.find(t => t.id === aiTool)?.name) : (ideHasBuiltInAI ? `${selectedIdeObj?.name} AI` : null),
-                  ].filter(Boolean).map((tag, i) => (
-                    <span key={i} style={{ padding: "3px 8px", background: "rgba(255,255,255,0.06)", borderRadius: 4, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.35)", letterSpacing: 1 }}>{tag}</span>
-                  ))}
-                </div>
-              </div>
-
-              {/* Model Selector */}
-              <div style={{ marginBottom: 22 }}>
-                <Label>AI MODEL FOR BLUEPRINT GENERATION</Label>
-                <div style={{ display: "flex", gap: 8 }}>
+                <div style={{ display: "flex", gap: 5, flexShrink: 0 }}>
                   {MODELS.map(m => (
-                    <button key={m.id} onClick={() => selectModel(m.id)} disabled={busy}
-                      style={{ flex: 1, padding: "12px 10px", background: model === m.id ? `rgba(${rgb(m.color)},0.15)` : "rgba(255,255,255,0.04)", border: `1px solid ${model === m.id ? m.color : "rgba(255,255,255,0.08)"}`, borderRadius: 10, cursor: "pointer", transition: "all 0.25s", display: "flex", flexDirection: "column", alignItems: "center", gap: 6, boxShadow: model === m.id ? `0 0 20px rgba(${rgb(m.color)},0.15)` : "none" }}>
-                      <span style={{ fontSize: 18, lineHeight: 1, color: model === m.id ? m.color : "rgba(255,255,255,0.4)", transition: "color 0.2s" }}>{m.icon}</span>
-                      <span style={{ fontFamily: "Syne,sans-serif", fontSize: 12, fontWeight: 700, color: model === m.id ? "#fff" : "rgba(255,255,255,0.5)", transition: "color 0.2s" }}>{m.name}</span>
-                    </button>
+                    <Pill key={m.id} selected={model === m.id} color={m.color} onClick={() => selectModel(m.id)}>
+                      {m.icon} {m.name}
+                    </Pill>
                   ))}
                 </div>
-              </div>
 
-              {/* API Key */}
-              <div style={{ marginBottom: 28 }}>
-                <Label>{selectedModel?.full?.toUpperCase()} API KEY
-                  {model === "gemini" && <span style={{ color: "rgba(255,255,255,0.12)", fontWeight: 400 }}> · aistudio.google.com/apikey</span>}
-                  {model === "openai" && <span style={{ color: "rgba(255,255,255,0.12)", fontWeight: 400 }}> · platform.openai.com/api-keys</span>}
-                  {model === "claude" && <span style={{ color: "rgba(255,255,255,0.12)", fontWeight: 400 }}> · console.anthropic.com/settings/keys</span>}
-                </Label>
-                {import.meta.env[`VITE_${selectedModel?.id?.toUpperCase()}_API_KEY`] ? (
-                  <div style={{ width: "100%", boxSizing: "border-box", background: `rgba(${rgb(selectedModel?.color || "#4FC4CF")},0.1)`, border: `1px solid rgba(${rgb(selectedModel?.color || "#4FC4CF")},0.3)`, borderRadius: 10, padding: "14px 16px", fontFamily: "JetBrains Mono,monospace", fontSize: 12, color: selectedModel?.color || "#4FC4CF", display: "flex", alignItems: "center", gap: 10 }}>
-                    ✓ API Key loaded from environment
-                  </div>
-                ) : (
-                  <>
-                    <div style={{ position: "relative" }}>
-                      <input value={apiKey} onChange={e => updateApiKey(e.target.value)} onKeyDown={e => e.key === "Enter" && go()}
-                        type={showKey ? "text" : "password"} placeholder={`Paste your ${selectedModel?.name} API key…`} disabled={busy}
+                <div style={{ flex: 1, minWidth: 180, position: "relative" }}>
+                  {import.meta.env[`VITE_${selectedModel?.id?.toUpperCase()}_API_KEY`] ? (
+                    <div style={{ padding: "7px 12px", background: `rgba(${rgb(selectedModel?.color || "#4FC4CF")},0.08)`, border: `1px solid rgba(${rgb(selectedModel?.color || "#4FC4CF")},0.2)`, borderRadius: 6, fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: selectedModel?.color }}>
+                      ✓ Key from env
+                    </div>
+                  ) : (
+                    <>
+                      <input value={apiKey} onChange={e => updateApiKey(e.target.value)}
+                        onKeyDown={e => e.key === "Enter" && canGoStep3 && setStep(3)}
+                        type={showKey ? "text" : "password"} placeholder={`${selectedModel?.name} API key…`} disabled={busy}
                         style={{
-                          width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.05)",
-                          border: `1px solid ${
-                            apiKey
-                              ? keyValidation.severity === "success" ? "rgba(126,232,162,0.4)"
-                              : keyValidation.severity === "warning" ? "rgba(255,179,71,0.4)"
-                              : `rgba(${rgb(selectedModel?.color || "#fff")},0.4)`
-                              : "rgba(255,255,255,0.08)"
-                          }`,
-                          borderRadius: 10, padding: "13px 50px 13px 16px", fontFamily: "JetBrains Mono,monospace", fontSize: 13, color: "rgba(255,255,255,0.85)", outline: "none", transition: "border-color 0.2s",
+                          width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.04)",
+                          border: `1px solid ${apiKey ? (keyValidation.severity === "success" ? "rgba(126,232,162,0.3)" : keyValidation.severity === "warning" ? "rgba(255,179,71,0.3)" : "rgba(255,255,255,0.1)") : "rgba(255,255,255,0.06)"}`,
+                          borderRadius: 6, padding: "7px 40px 7px 12px", fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.8)", outline: "none", transition: "border-color 0.2s",
                         }}
                       />
                       <button onClick={() => setShowKey(!showKey)}
-                        style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", background: "none", border: "none", padding: 4, cursor: "pointer", fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.3)" }}>
+                        style={{ position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)", background: "none", border: "none", cursor: "pointer", fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.2)" }}>
                         {showKey ? "HIDE" : "SHOW"}
                       </button>
-                    </div>
-                    <div style={{ marginTop: 6, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.18)" }}>Stored locally · never sent anywhere except {selectedModel?.name}</div>
-                      {keyValidation.message && (
-                        <div style={{
-                          fontFamily: "JetBrains Mono,monospace", fontSize: 10, letterSpacing: 0.5,
-                          color: keyValidation.severity === "success" ? "#7EE8A2" : "#FFB347",
-                          display: "flex", alignItems: "center", gap: 4,
-                        }}>
-                          {keyValidation.severity === "success" ? "✓" : "⚠"} {keyValidation.message}
-                        </div>
-                      )}
-                    </div>
-                  </>
+                    </>
+                  )}
+                </div>
+
+                {keyValidation.message && (
+                  <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: keyValidation.severity === "success" ? "#7EE8A2" : "#FFB347", flexShrink: 0 }}>
+                    {keyValidation.severity === "success" ? "✓" : "⚠"}
+                  </span>
                 )}
+
+                <button onClick={() => setStep(3)} disabled={!canGoStep3}
+                  style={{ padding: "10px 24px", background: canGoStep3 ? "linear-gradient(135deg,#E8C547,#FF8A65)" : "rgba(255,255,255,0.05)", border: "none", borderRadius: 8, fontFamily: "Syne,sans-serif", fontSize: 12, fontWeight: 700, color: canGoStep3 ? "#0A0A0F" : "rgba(255,255,255,0.2)", cursor: canGoStep3 ? "pointer" : "not-allowed", transition: "all 0.3s", letterSpacing: 2, flexShrink: 0, boxShadow: canGoStep3 ? "0 0 15px rgba(232,197,71,0.15)" : "none" }}>
+                  REVIEW →
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* ════════════════════════════════════════════════════════════════
+            STEP 3: REVIEW — Clean summary + generate
+            ════════════════════════════════════════════════════════════════ */}
+        {step === 3 && (
+          <>
+            {stepIndicator}
+            <div style={{ maxWidth: 720, margin: "0 auto", animation: "fadeUp 0.4s ease both" }}>
+
+              {/* Project header */}
+              <div style={{ textAlign: "center", marginBottom: 24 }}>
+                <div style={{ fontFamily: "Syne,sans-serif", fontSize: 26, fontWeight: 800, color: "#fff", marginBottom: 6 }}>{name}</div>
+                <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.3)", lineHeight: 1.7, maxWidth: 520, margin: "0 auto" }}>
+                  {desc.slice(0, 200)}{desc.length > 200 ? "…" : ""}
+                </div>
               </div>
 
-              <div style={{ display: "flex", gap: 12 }}>
+              {/* Config summary — 2x2 grid of cards */}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 10, marginBottom: 14 }}>
+                <ReviewCard label="EXPERIENCE" value={SKILL_LEVELS.find(s => s.id === skillLevel)?.name} sub={SKILL_LEVELS.find(s => s.id === skillLevel)?.tag} color="#E8C547" icon={SKILL_LEVELS.find(s => s.id === skillLevel)?.icon} />
+                <ReviewCard label="STAGE" value={PROJECT_STAGES.find(s => s.id === projectStage)?.name} sub={PROJECT_STAGES.find(s => s.id === projectStage)?.desc} color="#7EE8A2" />
+                <ReviewCard label="TEAM" value={TEAM_SIZES.find(s => s.id === teamSize)?.name} color="#4FC4CF" />
+                <ReviewCard label="EDITOR" value={selectedIdeObj?.name || "—"} sub={ideHasBuiltInAI ? "Built-in AI" : null} color={selectedIdeObj?.color || "#9E9E9E"} />
+              </div>
+
+              {/* Tech stack + AI row */}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 20 }}>
+                <Card style={{ padding: "12px 16px" }}>
+                  <SectionLabel>TECH STACK</SectionLabel>
+                  <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
+                    {[techStack.frontend, techStack.backend, techStack.database, techStack.hosting].filter(Boolean).map((t, i) => (
+                      <span key={i} style={{ padding: "3px 8px", background: "rgba(232,197,71,0.08)", border: "1px solid rgba(232,197,71,0.18)", borderRadius: 4, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "#E8C547" }}>{t}</span>
+                    ))}
+                    {!techStack.frontend && !techStack.backend && !techStack.database && !techStack.hosting && (
+                      <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.15)" }}>Not specified</span>
+                    )}
+                  </div>
+                </Card>
+
+                <Card style={{ padding: "12px 16px" }}>
+                  <SectionLabel>AI CONFIGURATION</SectionLabel>
+                  <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
+                    <span style={{ padding: "3px 8px", background: `rgba(${rgb(selectedModel?.color || "#4FC4CF")},0.08)`, border: `1px solid rgba(${rgb(selectedModel?.color || "#4FC4CF")},0.18)`, borderRadius: 4, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: selectedModel?.color }}>
+                      Blueprint: {selectedModel?.name}
+                    </span>
+                    <span style={{ padding: "3px 8px", background: "rgba(206,147,216,0.08)", border: "1px solid rgba(206,147,216,0.18)", borderRadius: 4, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "#CE93D8" }}>
+                      Coding: {resolvedAiToolName}
+                    </span>
+                  </div>
+                </Card>
+              </div>
+
+              {/* Actions */}
+              <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
                 <button onClick={() => setStep(2)}
-                  style={{ padding: "14px 20px", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 12, fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.4)", cursor: "pointer", letterSpacing: 2 }}>
-                  ← BACK
+                  style={{ padding: "13px 20px", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 10, fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.35)", cursor: "pointer", letterSpacing: 2 }}>
+                  ← EDIT
                 </button>
-                <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
+                <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 4 }}>
                   <button onClick={go} disabled={!canSubmit}
-                    style={{ width: "100%", padding: "16px", background: !canSubmit ? "rgba(255,255,255,0.06)" : "linear-gradient(135deg,#E8C547 0%,#FF8A65 100%)", border: "none", borderRadius: 12, fontFamily: "Syne,sans-serif", fontSize: 14, fontWeight: 700, color: !canSubmit ? "rgba(255,255,255,0.22)" : "#0A0A0F", cursor: !canSubmit ? "not-allowed" : "pointer", transition: "all 0.3s", boxShadow: canSubmit ? "0 0 30px rgba(232,197,71,0.25)" : "none", letterSpacing: 2, display: "flex", alignItems: "center", justifyContent: "center", gap: 12 }}>
+                    style={{ width: "100%", padding: "15px", background: !canSubmit ? "rgba(255,255,255,0.05)" : "linear-gradient(135deg,#E8C547 0%,#FF8A65 100%)", border: "none", borderRadius: 10, fontFamily: "Syne,sans-serif", fontSize: 15, fontWeight: 700, color: !canSubmit ? "rgba(255,255,255,0.2)" : "#0A0A0F", cursor: !canSubmit ? "not-allowed" : "pointer", transition: "all 0.3s", boxShadow: canSubmit ? "0 0 30px rgba(232,197,71,0.25)" : "none", letterSpacing: 2, display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
                     {busy
-                      ? <><span style={{ display: "inline-block", animation: "spin 1s linear infinite", fontSize: 16 }}>◌</span> ANALYZING ACROSS 11 LAYERS…</>
+                      ? <><span style={{ display: "inline-block", animation: "spin 1s linear infinite", fontSize: 16 }}>◌</span> ANALYZING 11 LAYERS…</>
                       : "GENERATE MY BLUEPRINT →"}
                   </button>
                   {canSubmit && keyValidation.severity === "warning" && (
-                    <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "#FFB347", textAlign: "center" }}>
-                      ⚠ Key format may be incorrect — generation might fail
-                    </div>
+                    <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "#FFB347", textAlign: "center" }}>⚠ API key format may be incorrect</div>
                   )}
                 </div>
               </div>
             </div>
-          )}
-        </div>
+          </>
+        )}
       </div>
     </div>
+  );
+}
+
+// ─── Review Card for Step 3 ─────────────────────────────────────
+
+function ReviewCard({ label, value, sub, color, icon }) {
+  return (
+    <Card style={{ textAlign: "center", padding: "14px 12px" }}>
+      {icon && <div style={{ fontSize: 18, marginBottom: 4 }}>{icon}</div>}
+      <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 7, color: "rgba(255,255,255,0.18)", letterSpacing: 2, marginBottom: 4 }}>{label}</div>
+      <div style={{ fontFamily: "Syne,sans-serif", fontSize: 14, fontWeight: 700, color: color || "#fff" }}>{value}</div>
+      {sub && <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.2)", marginTop: 3 }}>{sub}</div>}
+    </Card>
   );
 }
