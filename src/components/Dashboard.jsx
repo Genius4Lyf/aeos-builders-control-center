@@ -4,6 +4,7 @@ import { rgb, exportMarkdown, downloadFile, getShareUrl, shouldShowTutorial, res
 import { ProgressRing } from "./ui";
 import LayerPanel from "./LayerPanel";
 import ErrorLab from "./ErrorLab";
+import PromptBuilder from "./PromptBuilder";
 import BirdEyeView from "./BirdEyeView";
 import CompareView from "./CompareView";
 import TutorialOverlay from "./TutorialOverlay";
@@ -390,17 +391,29 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                     ← PREV
                   </button>
 
-                  {/* Error Lab shortcut */}
-                  <button onClick={() => setActiveView(activeView === "errorlab" ? "layers" : "errorlab")}
-                    style={{
-                      padding: "10px 16px", borderRadius: 8, cursor: "pointer",
-                      background: activeView === "errorlab" ? "rgba(255,138,101,0.1)" : "rgba(255,255,255,0.03)",
-                      border: `1px solid ${activeView === "errorlab" ? "rgba(255,138,101,0.3)" : "rgba(255,255,255,0.06)"}`,
-                      fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
-                      color: activeView === "errorlab" ? "#FF8A65" : "rgba(255,255,255,0.3)",
-                    }}>
-                    {activeView === "errorlab" ? "← BACK TO LAYER" : "ERROR LAB"}
-                  </button>
+                  {/* Prompt Builder + Error Lab shortcuts */}
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <button onClick={() => setActiveView(activeView === "promptbuilder" ? "layers" : "promptbuilder")}
+                      style={{
+                        padding: "10px 14px", borderRadius: 8, cursor: "pointer",
+                        background: activeView === "promptbuilder" ? "rgba(206,147,216,0.1)" : "rgba(255,255,255,0.03)",
+                        border: `1px solid ${activeView === "promptbuilder" ? "rgba(206,147,216,0.3)" : "rgba(255,255,255,0.06)"}`,
+                        fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
+                        color: activeView === "promptbuilder" ? "#CE93D8" : "rgba(255,255,255,0.3)",
+                      }}>
+                      {activeView === "promptbuilder" ? "← LAYER" : "PROMPTS"}
+                    </button>
+                    <button onClick={() => setActiveView(activeView === "errorlab" ? "layers" : "errorlab")}
+                      style={{
+                        padding: "10px 14px", borderRadius: 8, cursor: "pointer",
+                        background: activeView === "errorlab" ? "rgba(255,138,101,0.1)" : "rgba(255,255,255,0.03)",
+                        border: `1px solid ${activeView === "errorlab" ? "rgba(255,138,101,0.3)" : "rgba(255,255,255,0.06)"}`,
+                        fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
+                        color: activeView === "errorlab" ? "#FF8A65" : "rgba(255,255,255,0.3)",
+                      }}>
+                      {activeView === "errorlab" ? "← LAYER" : "ERRORS"}
+                    </button>
+                  </div>
 
                   <button
                     onClick={() => { if (guidedCurrent < guidedPath.length - 1) setActiveLayer(guidedPath[guidedCurrent + 1]); }}
@@ -420,6 +433,22 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                   </button>
                 </div>
               </>
+            )}
+
+            {activeView === "promptbuilder" && (
+              <PromptBuilder
+                projectName={name}
+                projectDesc={blueprint?.projectSummary || ""}
+                techStack={config?.techStack}
+                skillLevel={config?.skillLevel}
+                aiTool={config?.aiToolName}
+                ide={config?.ideName}
+                modelId={modelId}
+                apiKey={apiKey}
+                blueprint={blueprint}
+                answers={answers}
+                onNavigateLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
+              />
             )}
 
             {activeView === "errorlab" && (
@@ -516,6 +545,7 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                 { id: "layers", label: "LAYERS", color: "#E8C547" },
                 { id: "birdseye", label: "MAP", color: "#4FC4CF" },
                 { id: "compare", label: "COMPARE", color: "#B39DDB" },
+                { id: "promptbuilder", label: "PROMPTS", color: "#CE93D8" },
                 { id: "errorlab", label: "ERRORS", color: "#FF8A65" },
               ].map(v => (
                 <button key={v.id} onClick={() => setActiveView(v.id)}
@@ -617,6 +647,22 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                 getLayerHealth={getLayerHealth}
                 getHealthColor={getHealthColor}
                 onSelectLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
+              />
+            )}
+
+            {activeView === "promptbuilder" && (
+              <PromptBuilder
+                projectName={name}
+                projectDesc={blueprint?.projectSummary || ""}
+                techStack={config?.techStack}
+                skillLevel={config?.skillLevel}
+                aiTool={config?.aiToolName}
+                ide={config?.ideName}
+                modelId={modelId}
+                apiKey={apiKey}
+                blueprint={blueprint}
+                answers={answers}
+                onNavigateLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
               />
             )}
 

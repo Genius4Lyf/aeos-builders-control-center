@@ -260,6 +260,75 @@ Format (same structure as the original layer, return ONLY this one layer's data)
 }`;
 }
 
+// ─── Prompt Builder Prompt ─────────────────────────────────────────
+
+export function buildPromptBuilderPrompt({ rawPrompt, projectName, projectDesc, techStack, aiTool, skillLevel, ide, blueprintContext }) {
+  const stackDesc = buildStackDescription(techStack);
+  const toolName = aiTool?.name || "their AI coding tool";
+  const ideName = ide?.name || "their code editor";
+  const levelNote = skillLevel === "guided"
+    ? "The user is a beginner. Explain clearly why each section of the engineered prompt matters. Use plain language."
+    : skillLevel === "advanced"
+    ? "The user is experienced. Be concise in explanations, focus on non-obvious improvements."
+    : "The user is a junior developer. Balance clarity with depth.";
+
+  return `You are AEOS — the Prompt Engineering module of the AI Engineering Operating System. A developer has written a rough prompt for their AI coding tool. Your job is to transform it into a senior-engineer-quality prompt that will produce dramatically better output.
+
+${levelNote}
+
+PROJECT CONTEXT:
+- Project: ${projectName}
+- Description: ${projectDesc}
+- Tech stack: ${stackDesc}
+- Code editor: ${ideName}
+- AI coding tool: ${toolName}
+
+${blueprintContext ? `BLUEPRINT CONTEXT (decisions the developer has already made):\n${blueprintContext}\n` : ""}
+
+The developer's raw prompt:
+"""
+${rawPrompt}
+"""
+
+Transform this into a senior-engineer prompt and explain why. Your engineered prompt should:
+1. Be specific to their project, tech stack, and existing decisions
+2. Include constraints that prevent common AI mistakes (e.g., "don't use deprecated APIs", "follow existing patterns in the codebase")
+3. Reference their architecture/data/security decisions from the blueprint if relevant
+4. Be optimized for ${toolName} specifically
+5. Include verification criteria so the developer knows when the output is correct
+
+Respond ONLY with valid JSON. No markdown, no backticks.
+
+Format:
+{
+  "engineered": "The full restructured senior-engineer prompt, ready to copy-paste into ${toolName}. Should be a single string, well-formatted with line breaks where appropriate.",
+  "sections": [
+    {"part": "A quoted section from the engineered prompt", "why": "Why this section was added or how it improves the original — teach the developer to think this way"}
+  ],
+  "layerTags": [
+    {"layerId": "one of: intent, architecture, data, documentation, tooling, ai_workflow, build, testing, security, deployment, scale", "reason": "Why this prompt relates to this engineering layer"}
+  ],
+  "contextUsed": ["What blueprint context was injected, e.g. 'Referenced your PostgreSQL choice from the Data layer'", "...1-3 items, or empty array if no blueprint context was relevant"],
+  "tips": [
+    "2-3 prompting tips specific to ${toolName} that apply to this type of task — practical, not generic"
+  ],
+  "followUp": "A suggested follow-up prompt to run after the main prompt (e.g., 'Now write tests for what you just built' or 'Review the code you generated for security issues')"
+}
+
+For layerTags, pick 1-4 of the most relevant AEOS engineering layers:
+- intent: Problem definition, user goals
+- architecture: System structure, component design, API design
+- data: Data models, schemas, validation
+- documentation: Code docs, API docs
+- tooling: Dev environment, linting, formatting
+- ai_workflow: AI tool usage, prompt patterns
+- build: CI/CD, shipping process
+- testing: Tests, coverage, edge cases
+- security: Auth, encryption, vulnerabilities
+- deployment: Deploy config, environments
+- scale: Performance, monitoring, caching`;
+}
+
 // ─── Error Lab Prompt Builder ──────────────────────────────────────
 
 export function buildErrorPrompt({ error, projectName, techStack, skillLevel }) {

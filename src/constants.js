@@ -223,7 +223,9 @@ export const TEAM_SIZES = [
 export const EXAMPLES = [
   { name: "StudyBuddy", desc: "A study planner app where students add their courses, set exam dates, and get a daily study schedule. Tracks what you've reviewed, sends reminders, and shows progress per subject." },
   { name: "SplitEasy", desc: "A bill-splitting app for friend groups. Take a photo of a receipt, it reads the items, lets everyone pick what they ordered, and calculates who owes what including tip and tax." },
-  { name: "FitLog", desc: "A simple workout tracker where you log exercises, sets, and reps. Shows your history, tracks personal records, and has preset routines you can follow or customize." },
+{ name: "DevBoard", desc: "A developer portfolio website with a project showcase, blog section with markdown support, a contact form, and a live GitHub activity feed. Dark theme with smooth animations." },
+  { name: "LinkVault", desc: "A bookmark manager web app where users save, tag, and organize links into collections. Has search, auto-fetches page titles and favicons, and supports shared public collections." },
+  { name: "ShiftSync", desc: "A team shift scheduling web app for small businesses. Managers create weekly schedules, employees set availability and request swaps, with calendar view and email notifications." },
 ];
 
 // ─── Storage Keys ──────────────────────────────────────────────────

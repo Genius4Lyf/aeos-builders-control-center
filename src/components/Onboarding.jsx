@@ -138,6 +138,7 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
   const [showKey, setShowKey] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(null);
+  const [hoveredExample, setHoveredExample] = useState(null);
 
   function selectModel(id) {
     setModel(id);
@@ -235,130 +236,180 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
 
       <div style={{ width: "100%", maxWidth: "80vw", position: "relative", zIndex: 1, animation: "fadeUp 0.5s ease both" }}>
 
+        {/* Hero — persistent logo + tagline above all steps */}
+        <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 16, maxWidth: 680, margin: "0 auto 16px" }}>
+          <div style={{ width: 44, height: 44, background: "linear-gradient(135deg,#E8C547,#FF8A65)", borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, fontWeight: 900, color: "#0A0A0F", fontFamily: "Syne,sans-serif", boxShadow: "0 0 30px rgba(232,197,71,0.25)", flexShrink: 0 }}>Æ</div>
+          <div style={{ flex: 1 }}>
+            <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+              <span style={{ fontFamily: "Syne,sans-serif", fontSize: 24, fontWeight: 800, color: "#fff", letterSpacing: 3 }}>AEOS</span>
+              <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.15)", letterSpacing: 3 }}>BUILDER'S CONTROL CENTER</span>
+            </div>
+            <p style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.25)", lineHeight: 1.6, margin: "4px 0 0" }}>
+              Stop vibe-coding. Describe your project and get a complete engineering blueprint across 11 layers.
+            </p>
+          </div>
+        </div>
+
+        {stepIndicator}
+
         {error && <div style={{ marginBottom: 16, padding: "10px 14px", background: "rgba(255,50,50,0.1)", border: "1px solid rgba(255,80,80,0.2)", borderRadius: 10, fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "#FF8888", maxWidth: 600, margin: "0 auto 16px" }}>{error}</div>}
 
         {/* ════════════════════════════════════════════════════════════════
-            STEP 1: PROJECT — Two-column split
+            STEP 1: PROJECT
             ════════════════════════════════════════════════════════════════ */}
         {step === 1 && (
           <>
-            {stepIndicator}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1.4fr", gap: 28, alignItems: "start", animation: "fadeUp 0.4s ease both" }}>
+            <div style={{ maxWidth: 680, margin: "0 auto", animation: "fadeUp 0.4s ease both" }}>
 
-              {/* Left column — branding + examples */}
-              <div>
-                {/* Logo */}
-                <div style={{ marginBottom: 28 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 16 }}>
-                    <div style={{ width: 52, height: 52, background: "linear-gradient(135deg,#E8C547,#FF8A65)", borderRadius: 14, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 26, fontWeight: 900, color: "#0A0A0F", fontFamily: "Syne,sans-serif", boxShadow: "0 0 40px rgba(232,197,71,0.3)" }}>Æ</div>
-                    <div>
-                      <div style={{ fontFamily: "Syne,sans-serif", fontSize: 30, fontWeight: 800, color: "#fff", letterSpacing: 3, lineHeight: 1 }}>AEOS</div>
-                      <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.2)", letterSpacing: 3, marginTop: 3 }}>BUILDER'S CONTROL CENTER</div>
-                    </div>
-                  </div>
-                  <p style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.3)", lineHeight: 1.8, margin: 0 }}>
-                    Stop vibe-coding. Describe your project and AEOS generates a complete engineering blueprint across 11 layers — from intent to scale.
-                  </p>
-                </div>
+              {/* Saved projects — horizontal cards */}
+              {projects?.length > 0 && (
+                <div style={{ marginBottom: 20 }}>
+                  <SectionLabel>MY PROJECTS</SectionLabel>
+                  <div style={{ display: "flex", gap: 10, overflowX: "auto", paddingBottom: 4 }}>
+                    {projects.map(p => {
+                      const totalItems = LAYERS.reduce((s, l) => s + (p.blueprint?.layers?.[l.id]?.buildSteps?.length || p.blueprint?.layers?.[l.id]?.checklist?.length || 0), 0);
+                      const doneItems = LAYERS.reduce((s, l) => {
+                        const count = p.blueprint?.layers?.[l.id]?.buildSteps?.length || p.blueprint?.layers?.[l.id]?.checklist?.length || 0;
+                        return s + Array.from({ length: count }).filter((_, i) => p.checked?.[`${l.id}-${i}`]).length;
+                      }, 0);
+                      const pct = totalItems ? Math.round((doneItems / totalItems) * 100) : 0;
+                      const isConfirming = confirmingDelete === p.id;
+                      const stackTags = [p.config?.techStack?.frontend, p.config?.techStack?.backend].filter(Boolean);
+                      const modelObj = MODELS.find(m => m.id === p.modelId);
+                      return (
+                        <div key={p.id} onClick={() => !isConfirming && onLoadProject(p)}
+                          style={{
+                            flex: "0 0 auto", minWidth: 170, maxWidth: 220, padding: "12px 14px",
+                            background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 10,
+                            cursor: isConfirming ? "default" : "pointer", transition: "all 0.2s", position: "relative",
+                            borderLeft: `3px solid ${modelObj?.color || "rgba(255,255,255,0.1)"}`,
+                          }}
+                          onMouseEnter={e => { if (!isConfirming) e.currentTarget.style.borderColor = `rgba(${rgb(modelObj?.color || "#E8C547")},0.4)`; e.currentTarget.style.borderLeftColor = modelObj?.color || "#E8C547"; }}
+                          onMouseLeave={e => { e.currentTarget.style.borderColor = "rgba(255,255,255,0.06)"; e.currentTarget.style.borderLeftColor = modelObj?.color || "rgba(255,255,255,0.1)"; }}>
 
-                {/* Examples */}
-                <div>
-                  <SectionLabel>TRY AN EXAMPLE</SectionLabel>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                    {EXAMPLES.map(ex => (
-                      <button key={ex.name} disabled={busy}
-                        onClick={() => { setName(ex.name); setDesc(ex.desc); }}
-                        style={{ padding: "12px 14px", background: name === ex.name ? "rgba(232,197,71,0.08)" : "rgba(255,255,255,0.02)", border: `1px solid ${name === ex.name ? "rgba(232,197,71,0.3)" : "rgba(255,255,255,0.06)"}`, borderRadius: 10, cursor: "pointer", transition: "all 0.2s", textAlign: "left" }}
-                        onMouseEnter={e => { if (name !== ex.name) e.currentTarget.style.borderColor = "rgba(232,197,71,0.15)"; }}
-                        onMouseLeave={e => { if (name !== ex.name) e.currentTarget.style.borderColor = "rgba(255,255,255,0.06)"; }}>
-                        <div style={{ fontFamily: "Syne,sans-serif", fontSize: 13, fontWeight: 700, color: name === ex.name ? "#E8C547" : "rgba(255,255,255,0.6)", marginBottom: 3 }}>{ex.name}</div>
-                        <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.25)", lineHeight: 1.5 }}>{ex.desc}</div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Saved projects */}
-                {projects?.length > 0 && (
-                  <div style={{ marginTop: 20 }}>
-                    <SectionLabel>MY PROJECTS</SectionLabel>
-                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                      {projects.map(p => {
-                        const totalItems = LAYERS.reduce((s, l) => s + (p.blueprint?.layers?.[l.id]?.buildSteps?.length || p.blueprint?.layers?.[l.id]?.checklist?.length || 0), 0);
-                        const doneItems = LAYERS.reduce((s, l) => {
-                          const count = p.blueprint?.layers?.[l.id]?.buildSteps?.length || p.blueprint?.layers?.[l.id]?.checklist?.length || 0;
-                          return s + Array.from({ length: count }).filter((_, i) => p.checked?.[`${l.id}-${i}`]).length;
-                        }, 0);
-                        const pct = totalItems ? Math.round((doneItems / totalItems) * 100) : 0;
-                        return (
-                          <div key={p.id} onClick={() => onLoadProject(p)}
-                            style={{ padding: "10px 14px", background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 8, cursor: "pointer", transition: "all 0.2s", display: "flex", alignItems: "center", gap: 10, position: "relative" }}
-                            onMouseEnter={e => e.currentTarget.style.borderColor = "rgba(232,197,71,0.25)"}
-                            onMouseLeave={e => e.currentTarget.style.borderColor = "rgba(255,255,255,0.06)"}>
-                            <div style={{ flex: 1, minWidth: 0 }}>
-                              <div style={{ fontFamily: "Syne,sans-serif", fontSize: 11, fontWeight: 700, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</div>
-                              <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.2)" }}>{formatTimeAgo(p.updatedAt || p.createdAt)}</div>
-                            </div>
-                            <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-                              <div style={{ width: 50, height: 3, background: "rgba(255,255,255,0.06)", borderRadius: 2 }}>
-                                <div style={{ width: `${pct}%`, height: "100%", background: pct === 100 ? "#7EE8A2" : "#E8C547", borderRadius: 2 }} />
-                              </div>
-                              <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "#E8C547" }}>{pct}%</span>
-                            </div>
-                            {confirmingDelete === p.id ? (
-                              <div onClick={e => e.stopPropagation()} style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0, animation: "fadeUp 0.15s ease both" }}>
+                          {/* Top row: name + delete */}
+                          <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
+                            <div style={{ fontFamily: "Syne,sans-serif", fontSize: 12, fontWeight: 700, color: "#fff", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</div>
+                            {isConfirming ? (
+                              <div onClick={e => e.stopPropagation()} style={{ display: "flex", gap: 3, flexShrink: 0, animation: "fadeUp 0.15s ease both" }}>
                                 <button onClick={() => { onDeleteProject(p.id); setConfirmingDelete(null); }}
-                                  style={{ padding: "2px 7px", borderRadius: 4, cursor: "pointer", background: "rgba(255,90,90,0.15)", border: "1px solid rgba(255,90,90,0.35)", fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "#FF5A5A", letterSpacing: 1, transition: "all 0.2s" }}>
+                                  style={{ padding: "2px 6px", borderRadius: 4, cursor: "pointer", background: "rgba(255,90,90,0.15)", border: "1px solid rgba(255,90,90,0.35)", fontFamily: "JetBrains Mono,monospace", fontSize: 7, color: "#FF5A5A", letterSpacing: 1 }}>
                                   DELETE
                                 </button>
-                                <button onClick={() => setConfirmingDelete(null)}
-                                  style={{ padding: "2px 7px", borderRadius: 4, cursor: "pointer", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.3)", letterSpacing: 1, transition: "all 0.2s" }}>
-                                  CANCEL
+                                <button onClick={(e) => { e.stopPropagation(); setConfirmingDelete(null); }}
+                                  style={{ padding: "2px 6px", borderRadius: 4, cursor: "pointer", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", fontFamily: "JetBrains Mono,monospace", fontSize: 7, color: "rgba(255,255,255,0.3)", letterSpacing: 1 }}>
+                                  NO
                                 </button>
                               </div>
                             ) : (
                               <button onClick={e => { e.stopPropagation(); setConfirmingDelete(p.id); }}
                                 title="Delete project"
-                                style={{ background: "none", border: "none", color: "rgba(255,255,255,0.1)", cursor: "pointer", fontSize: 12, padding: 3, display: "flex", alignItems: "center", transition: "color 0.2s" }}
+                                style={{ background: "none", border: "none", color: "rgba(255,255,255,0.08)", cursor: "pointer", padding: 2, display: "flex", alignItems: "center", transition: "color 0.2s", flexShrink: 0 }}
                                 onMouseEnter={e => e.currentTarget.style.color = "#FF5A5A"}
-                                onMouseLeave={e => e.currentTarget.style.color = "rgba(255,255,255,0.1)"}>
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+                                onMouseLeave={e => e.currentTarget.style.color = "rgba(255,255,255,0.08)"}>
+                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                               </button>
                             )}
                           </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
 
-              {/* Right column — form */}
-              <Card style={{ padding: "28px 32px", background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 16 }}>
-                <div style={{ marginBottom: 20 }}>
+                          {/* Progress bar */}
+                          <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
+                            <div style={{ flex: 1, height: 3, background: "rgba(255,255,255,0.06)", borderRadius: 2 }}>
+                              <div style={{ width: `${pct}%`, height: "100%", background: pct === 100 ? "#7EE8A2" : "#E8C547", borderRadius: 2, transition: "width 0.3s" }} />
+                            </div>
+                            <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: pct === 100 ? "#7EE8A2" : "#E8C547", fontWeight: 600 }}>{pct}%</span>
+                          </div>
+
+                          {/* Meta row: time + stack tags */}
+                          <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
+                            <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.15)" }}>{formatTimeAgo(p.updatedAt || p.createdAt)}</span>
+                            {stackTags.map((t, i) => (
+                              <span key={i} style={{ padding: "1px 5px", background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 3, fontFamily: "JetBrains Mono,monospace", fontSize: 7, color: "rgba(255,255,255,0.2)" }}>{t}</span>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Main form card */}
+              <Card style={{ padding: "24px 28px", background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 14, marginBottom: 0 }}>
+                {/* Project name */}
+                <div style={{ marginBottom: 16 }}>
                   <SectionLabel>PROJECT NAME</SectionLabel>
                   <input value={name} onChange={e => setName(e.target.value)}
                     onKeyDown={e => e.key === "Enter" && canGoStep2 && setStep(2)}
                     placeholder="e.g. StudyBuddy, SplitEasy, FitLog…" disabled={busy}
-                    style={{ width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.04)", border: `1px solid ${name ? "rgba(232,197,71,0.4)" : "rgba(255,255,255,0.06)"}`, borderRadius: 10, padding: "14px 18px", fontFamily: "Syne,sans-serif", fontSize: 20, fontWeight: 700, color: "#fff", outline: "none", transition: "border-color 0.2s", caretColor: "#E8C547" }}
+                    style={{ width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.04)", border: `1px solid ${name ? "rgba(232,197,71,0.4)" : "rgba(255,255,255,0.06)"}`, borderRadius: 10, padding: "12px 16px", fontFamily: "Syne,sans-serif", fontSize: 18, fontWeight: 700, color: "#fff", outline: "none", transition: "border-color 0.2s", caretColor: "#E8C547" }}
                   />
                 </div>
 
-                <div style={{ marginBottom: 20 }}>
+                {/* Description */}
+                <div style={{ marginBottom: 14 }}>
                   <SectionLabel>WHAT ARE YOU BUILDING?</SectionLabel>
-                  <textarea value={desc} onChange={e => setDesc(e.target.value)} rows={6} disabled={busy}
+                  <textarea value={desc} onChange={e => setDesc(e.target.value)} rows={4} disabled={busy}
                     placeholder="Be specific. What problem does it solve? Who are the users? What's the core feature? The more detail you give, the more precise your blueprint will be."
-                    style={{ width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.04)", border: `1px solid ${desc ? "rgba(79,196,207,0.35)" : "rgba(255,255,255,0.06)"}`, borderRadius: 10, padding: "14px 18px", fontFamily: "JetBrains Mono,monospace", fontSize: 12, color: "rgba(255,255,255,0.85)", outline: "none", resize: "vertical", lineHeight: 1.7, transition: "border-color 0.2s", caretColor: "#4FC4CF" }}
+                    style={{ width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.04)", border: `1px solid ${desc ? "rgba(79,196,207,0.35)" : "rgba(255,255,255,0.06)"}`, borderRadius: 10, padding: "12px 16px", fontFamily: "JetBrains Mono,monospace", fontSize: 12, color: "rgba(255,255,255,0.85)", outline: "none", resize: "none", lineHeight: 1.7, transition: "border-color 0.2s", caretColor: "#4FC4CF" }}
                   />
-                  <div style={{ textAlign: "right", marginTop: 5, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: desc.length > 60 ? "rgba(79,196,207,0.6)" : "rgba(255,255,255,0.15)" }}>
+                  <div style={{ textAlign: "right", marginTop: 4, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: desc.length > 60 ? "rgba(79,196,207,0.6)" : "rgba(255,255,255,0.15)" }}>
                     {desc.length} chars {desc.length > 60 ? "✓ good detail" : "· add more context"}
                   </div>
                 </div>
 
-                <button onClick={() => setStep(2)} disabled={!canGoStep2}
-                  style={{ width: "100%", padding: "14px", background: canGoStep2 ? "linear-gradient(135deg,#E8C547,#FF8A65)" : "rgba(255,255,255,0.05)", border: "none", borderRadius: 10, fontFamily: "Syne,sans-serif", fontSize: 14, fontWeight: 700, color: canGoStep2 ? "#0A0A0F" : "rgba(255,255,255,0.2)", cursor: canGoStep2 ? "pointer" : "not-allowed", transition: "all 0.3s", letterSpacing: 2, boxShadow: canGoStep2 ? "0 0 25px rgba(232,197,71,0.2)" : "none" }}>
-                  NEXT: SET YOUR CONTEXT →
-                </button>
+                {/* Example chips + Next button — single row */}
+                <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 8 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 5, flex: 1, minWidth: 0, flexWrap: "wrap" }}>
+                    <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.15)", letterSpacing: 1, flexShrink: 0 }}>TRY:</span>
+                    {EXAMPLES.map(ex => (
+                      <button key={ex.name} disabled={busy}
+                        onClick={() => { setName(ex.name); setDesc(ex.desc); setHoveredExample(null); }}
+                        onMouseEnter={() => setHoveredExample(ex.name)}
+                        onMouseLeave={() => setHoveredExample(null)}
+                        style={{
+                          padding: "4px 8px", borderRadius: 5, cursor: "pointer",
+                          background: name === ex.name ? "rgba(232,197,71,0.12)" : "rgba(255,255,255,0.03)",
+                          border: `1px solid ${name === ex.name ? "rgba(232,197,71,0.35)" : "rgba(255,255,255,0.06)"}`,
+                          fontFamily: "Syne,sans-serif", fontSize: 9, fontWeight: 700,
+                          color: name === ex.name ? "#E8C547" : "rgba(255,255,255,0.35)",
+                          transition: "all 0.2s", whiteSpace: "nowrap",
+                        }}>
+                        {ex.name}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button onClick={() => setStep(2)} disabled={!canGoStep2}
+                    style={{
+                      padding: "10px 24px", borderRadius: 8, flexShrink: 0,
+                      background: canGoStep2 ? "linear-gradient(135deg,#E8C547,#FF8A65)" : "rgba(255,255,255,0.05)",
+                      border: "none", fontFamily: "Syne,sans-serif", fontSize: 11, fontWeight: 700, letterSpacing: 2,
+                      color: canGoStep2 ? "#0A0A0F" : "rgba(255,255,255,0.2)",
+                      cursor: canGoStep2 ? "pointer" : "not-allowed", transition: "all 0.3s",
+                      boxShadow: canGoStep2 ? "0 0 20px rgba(232,197,71,0.2)" : "none",
+                    }}>
+                    NEXT →
+                  </button>
+
+                  {/* Custom themed tooltip */}
+                  {hoveredExample && (
+                    <div style={{
+                      position: "absolute", bottom: "calc(100% + 8px)", left: 0, right: "40%", zIndex: 20,
+                      padding: "10px 14px", borderRadius: 8,
+                      background: "rgba(15,15,25,0.95)", backdropFilter: "blur(12px)",
+                      border: "1px solid rgba(232,197,71,0.2)", boxShadow: "0 8px 24px rgba(0,0,0,0.4)",
+                      animation: "fadeUp 0.15s ease both", pointerEvents: "none",
+                    }}>
+                      <div style={{ fontFamily: "Syne,sans-serif", fontSize: 11, fontWeight: 700, color: "#E8C547", marginBottom: 4 }}>
+                        {hoveredExample}
+                      </div>
+                      <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.5)", lineHeight: 1.6 }}>
+                        {EXAMPLES.find(e => e.name === hoveredExample)?.desc}
+                      </div>
+                    </div>
+                  )}
+                </div>
               </Card>
             </div>
           </>
@@ -369,7 +420,6 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
             ════════════════════════════════════════════════════════════════ */}
         {step === 2 && (
           <>
-            {stepIndicator}
             <div style={{ animation: "fadeUp 0.4s ease both" }}>
 
               {/* Top row: 3 cards side by side */}
@@ -521,7 +571,6 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
             ════════════════════════════════════════════════════════════════ */}
         {step === 3 && (
           <>
-            {stepIndicator}
             <div style={{ maxWidth: 720, margin: "0 auto", animation: "fadeUp 0.4s ease both" }}>
 
               {/* Project header */}
