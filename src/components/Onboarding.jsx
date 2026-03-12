@@ -58,6 +58,8 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
 
   const selectedModel = MODELS.find(m => m.id === model);
   const selectedTool = AI_TOOLS.find(t => t.id === aiTool);
+  const selectedIdeObj = IDES.find(t => t.id === ide);
+  const ideHasBuiltInAI = !!selectedIdeObj?.builtInAI;
 
   const canGoStep2 = name.trim() && desc.trim();
   const canGoStep3 = skillLevel && projectStage;
@@ -89,16 +91,21 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
   async function go() {
     if (!canSubmit) return;
     setBusy(true);
-    const selectedIde = IDES.find(t => t.id === ide);
+    // Resolve AI tool name: standalone tool > IDE built-in AI > fallback
+    const resolvedAiToolName = (selectedTool && aiTool !== "none")
+      ? selectedTool.name
+      : ideHasBuiltInAI
+        ? `${selectedIdeObj.name} (built-in AI)`
+        : "AI coding tool";
     const config = {
       skillLevel,
       projectStage,
       teamSize,
       techStack,
-      aiTool,
-      aiToolName: selectedTool?.name || "AI coding tool",
+      aiTool: (aiTool && aiTool !== "none") ? aiTool : (ideHasBuiltInAI ? ide : ""),
+      aiToolName: resolvedAiToolName,
       ide,
-      ideName: selectedIde?.name || "code editor",
+      ideName: selectedIdeObj?.name || "code editor",
     };
     await onSubmit(name.trim(), desc.trim(), model, apiKey.trim(), config);
     setBusy(false);
@@ -338,7 +345,14 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
                 <Label>YOUR CODE EDITOR <span style={{ color: "rgba(255,255,255,0.15)", fontWeight: 400 }}>· where do you write code?</span></Label>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   {IDES.map(t => (
-                    <button key={t.id} onClick={() => setIde(ide === t.id ? "" : t.id)}
+                    <button key={t.id} onClick={() => {
+                      const newIde = ide === t.id ? "" : t.id;
+                      setIde(newIde);
+                      // If deselecting or selecting non-AI IDE, clear "none" AI tool choice
+                      if (!newIde || !t.builtInAI) {
+                        if (aiTool === "none") setAiTool("");
+                      }
+                    }}
                       style={{
                         padding: "10px 14px", borderRadius: 10, cursor: "pointer",
                         background: ide === t.id ? `rgba(${rgb(t.color)},0.12)` : "rgba(255,255,255,0.03)",
@@ -347,19 +361,32 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
                       }}>
                       <span style={{ fontSize: 16, color: ide === t.id ? t.color : "rgba(255,255,255,0.3)" }}>{t.icon}</span>
                       <div style={{ textAlign: "left" }}>
-                        <div style={{ fontFamily: "Syne,sans-serif", fontSize: 11, fontWeight: 700, color: ide === t.id ? "#fff" : "rgba(255,255,255,0.5)" }}>{t.name}</div>
+                        <div style={{ fontFamily: "Syne,sans-serif", fontSize: 11, fontWeight: 700, color: ide === t.id ? "#fff" : "rgba(255,255,255,0.5)", display: "flex", alignItems: "center", gap: 6 }}>
+                          {t.name}
+                          {t.builtInAI && <span style={{ padding: "1px 5px", borderRadius: 3, background: "rgba(126,232,162,0.12)", border: "1px solid rgba(126,232,162,0.25)", fontFamily: "JetBrains Mono,monospace", fontSize: 7, color: "#7EE8A2", letterSpacing: 1 }}>AI BUILT-IN</span>}
+                        </div>
                         <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.2)" }}>{t.desc}</div>
                       </div>
                     </button>
                   ))}
                 </div>
+                {ideHasBuiltInAI && (
+                  <div style={{ marginTop: 8, padding: "8px 12px", background: "rgba(126,232,162,0.06)", border: "1px solid rgba(126,232,162,0.15)", borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(126,232,162,0.7)", lineHeight: 1.6 }}>
+                    {selectedIdeObj.name} has built-in AI — AEOS will generate setup and prompts for it. You can also pick a standalone AI tool below if you use one alongside it.
+                  </div>
+                )}
               </div>
 
               {/* AI Coding Tool */}
               <div style={{ marginBottom: 28 }}>
-                <Label>YOUR AI CODING TOOL <span style={{ color: "rgba(255,255,255,0.15)", fontWeight: 400 }}>· what do you build with?</span></Label>
+                <Label>
+                  {ideHasBuiltInAI ? "STANDALONE AI TOOL" : "YOUR AI CODING TOOL"}
+                  {" "}<span style={{ color: "rgba(255,255,255,0.15)", fontWeight: 400 }}>
+                    {ideHasBuiltInAI ? "· use anything alongside your editor?" : "· what do you build with?"}
+                  </span>
+                </Label>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  {AI_TOOLS.map(t => (
+                  {AI_TOOLS.filter(t => !ideHasBuiltInAI ? t.id !== "none" : true).map(t => (
                     <button key={t.id} onClick={() => setAiTool(aiTool === t.id ? "" : t.id)}
                       style={{
                         padding: "10px 14px", borderRadius: 10, cursor: "pointer",
@@ -405,8 +432,8 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
                     PROJECT_STAGES.find(s => s.id === projectStage)?.name,
                     TEAM_SIZES.find(s => s.id === teamSize)?.name,
                     techStack.frontend, techStack.backend, techStack.database, techStack.hosting,
-                    IDES.find(t => t.id === ide)?.name,
-                    AI_TOOLS.find(t => t.id === aiTool)?.name,
+                    selectedIdeObj?.name,
+                    (aiTool && aiTool !== "none") ? (AI_TOOLS.find(t => t.id === aiTool)?.name) : (ideHasBuiltInAI ? `${selectedIdeObj?.name} AI` : null),
                   ].filter(Boolean).map((tag, i) => (
                     <span key={i} style={{ padding: "3px 8px", background: "rgba(255,255,255,0.06)", borderRadius: 4, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.35)", letterSpacing: 1 }}>{tag}</span>
                   ))}

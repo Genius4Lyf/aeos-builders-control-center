@@ -99,24 +99,23 @@ export const MODELS = [
 
 export const IDES = [
   { id: "vscode", name: "VS Code", icon: "⊞", color: "#007ACC", desc: "Microsoft's free code editor" },
-  { id: "cursor", name: "Cursor", icon: "⊡", color: "#7C3AED", desc: "AI-first editor (fork of VS Code)" },
-  { id: "windsurf", name: "Windsurf", icon: "◇", color: "#06B6D4", desc: "Codeium's AI IDE" },
+  { id: "cursor", name: "Cursor", icon: "⊡", color: "#7C3AED", desc: "AI-first editor (fork of VS Code)", builtInAI: true },
+  { id: "windsurf", name: "Windsurf", icon: "◇", color: "#06B6D4", desc: "Codeium's AI IDE", builtInAI: true },
+  { id: "antigravity", name: "Antigravity", icon: "✦", color: "#4285F4", desc: "Gemini-powered AI IDE", builtInAI: true },
   { id: "webstorm", name: "WebStorm", icon: "◈", color: "#07C3F2", desc: "JetBrains IDE for web dev" },
   { id: "zed", name: "Zed", icon: "△", color: "#14B8A6", desc: "Fast, collaborative editor" },
   { id: "neovim", name: "Neovim", icon: "▤", color: "#57A143", desc: "Terminal-based power editor" },
   { id: "other_ide", name: "Other", icon: "○", color: "#9E9E9E", desc: "Another code editor" },
 ];
 
-// ─── AI Coding Tools (what the user builds with) ──────────────────
+// ─── AI Coding Tools (standalone tools that work WITH your editor) ─
 
 export const AI_TOOLS = [
   { id: "claude_code", name: "Claude Code", icon: "◎", color: "#D4A574", desc: "Terminal-based AI pair programmer" },
-  { id: "antigravity", name: "Antigravity", icon: "✦", color: "#4285F4", desc: "Gemini-powered AI coding agent" },
-  { id: "cursor", name: "Cursor", icon: "⊡", color: "#7C3AED", desc: "AI-first code editor" },
-  { id: "windsurf", name: "Windsurf", icon: "◇", color: "#06B6D4", desc: "Codeium's AI IDE" },
-  { id: "codex", name: "Codex", icon: "◈", color: "#10A37F", desc: "OpenAI's async coding agent" },
   { id: "copilot", name: "Copilot", icon: "⬡", color: "#6E7681", desc: "GitHub AI code assistant" },
+  { id: "codex", name: "Codex", icon: "◈", color: "#10A37F", desc: "OpenAI's async coding agent" },
   { id: "aider", name: "Aider", icon: "△", color: "#14B8A6", desc: "Terminal AI pair programming" },
+  { id: "none", name: "None", icon: "○", color: "#9E9E9E", desc: "Just using my editor's built-in AI" },
   { id: "other", name: "Other", icon: "○", color: "#9E9E9E", desc: "Another AI coding tool" },
 ];
 
