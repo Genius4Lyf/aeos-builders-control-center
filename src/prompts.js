@@ -1,9 +1,10 @@
 // ─── Dynamic System Prompt Builder ─────────────────────────────────
 // Builds a context-aware prompt based on user's selections
 
-export function buildSystemPrompt({ skillLevel, techStack, aiTool, projectStage, teamSize }) {
+export function buildSystemPrompt({ skillLevel, techStack, aiTool, projectStage, teamSize, ide }) {
   const stackDesc = buildStackDescription(techStack);
   const toolName = aiTool?.name || "their AI coding tool";
+  const ideName = ide?.name || "their code editor";
   const levelInstructions = getLevelInstructions(skillLevel);
   const stageContext = getStageContext(projectStage);
 
@@ -17,6 +18,7 @@ PROJECT CONTEXT:
 ${stageContext}
 - Team: ${teamSize || "solo developer"}
 - Tech stack: ${stackDesc}
+- Code editor / IDE: ${ideName}
 - AI coding tool: ${toolName}
 
 When given a project name and description, analyze it deeply and produce structured, hyper-specific guidance across 11 engineering layers. Every piece of advice must be tied directly to THIS project and THIS tech stack — no generic boilerplate.
@@ -26,8 +28,8 @@ Layers:
 2. Architecture — system design, data flow, technology choices specific to their stack, failure modes
 3. Data — schema design specific to their database, PII handling, migrations, validation, audit trails
 4. Documentation — PRD outline, API docs strategy, README structure, ADR templates, inline docs guidance
-5. Tooling — git workflow, linting/formatting setup for their stack, pre-commit hooks, IDE config, env management, containerization
-6. AI Workflow — how to configure and use ${toolName} effectively for this project, prompt patterns, features they should be using, what to delegate vs what to own, AI safety practices
+5. Tooling (Workspace Setup) — FULL professional dev environment setup for ${ideName}: IDE extensions/plugins specific to their stack, editor settings (formatting, linting integration), project folder structure, git setup (.gitignore, branch strategy, commit conventions, pre-commit hooks), linting (ESLint/Pylint/etc with rules that catch real bugs), formatting (Prettier/Black/etc), environment variables (.env setup, which vars are needed), package manager config, useful scripts (dev/build/lint/test), and ${toolName} project configuration (CLAUDE.md, .cursorrules, etc). Each tool should include a plain-English explanation of WHAT it does and WHY a professional engineer uses it.
+6. AI Workflow — how to WORK WITH ${toolName} day-to-day during development: prompt patterns that get better results, what to delegate to AI vs write yourself, how to review AI-generated code, when to re-prompt vs edit manually, AI safety practices. This is about ongoing habits, not one-time setup.
 7. Build — shipping strategy, definition-of-done, sprint structure, CI/CD specific to their hosting
 8. Testing — unit test strategy for their framework, integration tests, E2E scenarios, backend blindspots (error handlers, auth middleware, race conditions, edge cases), load testing targets
 9. Security — threat model specific to their project type, auth implementation for their stack, secrets management, input validation, incident response
@@ -63,10 +65,11 @@ Format:
     "data": { same structure },
     "documentation": { same structure },
     "tooling": {
-      ...same structure,
+      ...same structure (questions + buildSteps + insight),
+      "buildSteps": "IMPORTANT for tooling: Generate 8-10 steps that set up a complete professional dev environment. Include: ${ideName} extensions/settings for their stack, linting config, formatting config, git setup, .env file, folder structure, scripts, and ${toolName} project config. Each step's 'why' should explain what this tool does and why professionals use it. Each step's prompt should output the actual config file or command. Order: IDE setup first, then project config, then git, then automation.",
       "starterConfigs": [
-        {"filename": "suggested config filename like .eslintrc.json or Dockerfile", "description": "what this config does", "content": "the actual file content ready to copy-paste"},
-        ...2-3 starter configs specific to their stack
+        {"filename": "suggested config filename like .eslintrc.json, .prettierrc, .gitignore, .env.example, CLAUDE.md", "description": "what this config does and WHY a professional engineer has it", "content": "the actual file content ready to copy-paste — complete and production-ready"},
+        "...4-6 starter configs: must include linting, formatting, gitignore, env template, and ${toolName} project config for ${ideName}. Each should be specific to their exact tech stack."
       ]
     },
     "ai_workflow": {

@@ -15,7 +15,7 @@ export const LAYERS = [
   { id: "documentation", num: "04", name: "Docs", full: "Documentation Layer", icon: "▤", color: "#90CAF9", desc: "Can someone else understand this?", tag: "WRITE → REVIEW → MAINTAIN", phase: "plan" },
 
   // PHASE 2: BUILD
-  { id: "tooling", num: "05", name: "Tooling", full: "Tooling Layer", icon: "⚙", color: "#FFD54F", desc: "Is your workshop set up?", tag: "LINT → FORMAT → AUTOMATE", phase: "build" },
+  { id: "tooling", num: "05", name: "Workspace", full: "Workspace Setup", icon: "⚙", color: "#FFD54F", desc: "Is your dev environment set up like a pro?", tag: "IDE → TOOLS → AUTOMATE", phase: "build" },
   { id: "ai_workflow", num: "06", name: "AI Workflow", full: "AI Workflow Layer", icon: "✦", color: "#CE93D8", desc: "How do you work WITH AI?", tag: "CONFIGURE → PROMPT → VERIFY", phase: "build" },
   { id: "build", num: "07", name: "Build", full: "Build Layer", icon: "◈", color: "#7EE8A2", desc: "What gets shipped and when?", tag: "SPRINT → SHIP → ITERATE", phase: "build" },
   { id: "testing", num: "08", name: "Testing", full: "Testing Layer", icon: "⬔", color: "#80DEEA", desc: "How do you prove it works?", tag: "UNIT → INTEGRATE → E2E", phase: "build" },
@@ -93,6 +93,18 @@ export const MODELS = [
   { id: "gemini", name: "Gemini", full: "Google Gemini", icon: "✦", color: "#4285F4", accent: "#34A853" },
   { id: "openai", name: "OpenAI", full: "OpenAI GPT", icon: "◈", color: "#10A37F", accent: "#1A7F64" },
   { id: "claude", name: "Claude", full: "Anthropic Claude", icon: "◎", color: "#D4A574", accent: "#C4956A" },
+];
+
+// ─── IDEs / Code Editors ─────────────────────────────────────────
+
+export const IDES = [
+  { id: "vscode", name: "VS Code", icon: "⊞", color: "#007ACC", desc: "Microsoft's free code editor" },
+  { id: "cursor", name: "Cursor", icon: "⊡", color: "#7C3AED", desc: "AI-first editor (fork of VS Code)" },
+  { id: "windsurf", name: "Windsurf", icon: "◇", color: "#06B6D4", desc: "Codeium's AI IDE" },
+  { id: "webstorm", name: "WebStorm", icon: "◈", color: "#07C3F2", desc: "JetBrains IDE for web dev" },
+  { id: "zed", name: "Zed", icon: "△", color: "#14B8A6", desc: "Fast, collaborative editor" },
+  { id: "neovim", name: "Neovim", icon: "▤", color: "#57A143", desc: "Terminal-based power editor" },
+  { id: "other_ide", name: "Other", icon: "○", color: "#9E9E9E", desc: "Another code editor" },
 ];
 
 // ─── AI Coding Tools (what the user builds with) ──────────────────

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { MODELS, AI_TOOLS, TECH_STACKS, SKILL_LEVELS, PROJECT_STAGES, TEAM_SIZES, EXAMPLES, LAYERS } from "../constants";
+import { MODELS, AI_TOOLS, IDES, TECH_STACKS, SKILL_LEVELS, PROJECT_STAGES, TEAM_SIZES, EXAMPLES, LAYERS } from "../constants";
 import { rgb } from "../utils";
 import { Label, PillSelector } from "./ui";
 
@@ -28,6 +28,7 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
   const [teamSize, setTeamSize] = useState(defaultConfig?.teamSize || "solo");
   const [techStack, setTechStack] = useState(defaultConfig?.techStack || { frontend: "", backend: "", database: "", hosting: "" });
   const [aiTool, setAiTool] = useState(defaultConfig?.aiTool || "");
+  const [ide, setIde] = useState(defaultConfig?.ide || "");
 
   // Step 3: Model & API Key
   const [model, setModel] = useState(() => localStorage.getItem("aeos_last_model") || "gemini");
@@ -88,6 +89,7 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
   async function go() {
     if (!canSubmit) return;
     setBusy(true);
+    const selectedIde = IDES.find(t => t.id === ide);
     const config = {
       skillLevel,
       projectStage,
@@ -95,6 +97,8 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
       techStack,
       aiTool,
       aiToolName: selectedTool?.name || "AI coding tool",
+      ide,
+      ideName: selectedIde?.name || "code editor",
     };
     await onSubmit(name.trim(), desc.trim(), model, apiKey.trim(), config);
     setBusy(false);
@@ -329,6 +333,28 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
                 </div>
               </div>
 
+              {/* IDE / Code Editor */}
+              <div style={{ marginBottom: 24 }}>
+                <Label>YOUR CODE EDITOR <span style={{ color: "rgba(255,255,255,0.15)", fontWeight: 400 }}>· where do you write code?</span></Label>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  {IDES.map(t => (
+                    <button key={t.id} onClick={() => setIde(ide === t.id ? "" : t.id)}
+                      style={{
+                        padding: "10px 14px", borderRadius: 10, cursor: "pointer",
+                        background: ide === t.id ? `rgba(${rgb(t.color)},0.12)` : "rgba(255,255,255,0.03)",
+                        border: `1px solid ${ide === t.id ? t.color : "rgba(255,255,255,0.06)"}`,
+                        transition: "all 0.2s", display: "flex", alignItems: "center", gap: 8,
+                      }}>
+                      <span style={{ fontSize: 16, color: ide === t.id ? t.color : "rgba(255,255,255,0.3)" }}>{t.icon}</span>
+                      <div style={{ textAlign: "left" }}>
+                        <div style={{ fontFamily: "Syne,sans-serif", fontSize: 11, fontWeight: 700, color: ide === t.id ? "#fff" : "rgba(255,255,255,0.5)" }}>{t.name}</div>
+                        <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.2)" }}>{t.desc}</div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               {/* AI Coding Tool */}
               <div style={{ marginBottom: 28 }}>
                 <Label>YOUR AI CODING TOOL <span style={{ color: "rgba(255,255,255,0.15)", fontWeight: 400 }}>· what do you build with?</span></Label>
@@ -379,6 +405,7 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
                     PROJECT_STAGES.find(s => s.id === projectStage)?.name,
                     TEAM_SIZES.find(s => s.id === teamSize)?.name,
                     techStack.frontend, techStack.backend, techStack.database, techStack.hosting,
+                    IDES.find(t => t.id === ide)?.name,
                     AI_TOOLS.find(t => t.id === aiTool)?.name,
                   ].filter(Boolean).map((tag, i) => (
                     <span key={i} style={{ padding: "3px 8px", background: "rgba(255,255,255,0.06)", borderRadius: 4, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.35)", letterSpacing: 1 }}>{tag}</span>

@@ -77,6 +77,7 @@ export default function App() {
       aiTool: { name: cfg.aiToolName },
       projectStage: cfg.projectStage,
       teamSize: cfg.teamSize,
+      ide: { name: cfg.ideName },
     });
 
     const userMsg = `Project Name: ${name}\n\nProject Description: ${desc}\n\nGenerate the full AEOS blueprint across all 11 engineering layers. Respond ONLY with valid JSON — no markdown, no backticks, no explanation.`;
