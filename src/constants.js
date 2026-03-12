@@ -210,9 +210,9 @@ export const TEAM_SIZES = [
 // ─── Example Projects ──────────────────────────────────────────────
 
 export const EXAMPLES = [
-  { name: "NestPay", desc: "A rent-to-own platform where landlords list properties and tenants make monthly micro-payments toward ownership. Needs escrow, credit scoring, and legal document automation." },
-  { name: "DevPulse", desc: "Real-time engineering team analytics SaaS that tracks PR velocity, code review lag, deployment frequency, and early burnout signals from git and Jira data." },
-  { name: "MindStack", desc: "An AI second brain for solo founders. You dump voice notes, links, and raw ideas; it organizes, connects, and surfaces what matters before your next meeting." },
+  { name: "StudyBuddy", desc: "A study planner app where students add their courses, set exam dates, and get a daily study schedule. Tracks what you've reviewed, sends reminders, and shows progress per subject." },
+  { name: "SplitEasy", desc: "A bill-splitting app for friend groups. Take a photo of a receipt, it reads the items, lets everyone pick what they ordered, and calculates who owes what including tip and tax." },
+  { name: "FitLog", desc: "A simple workout tracker where you log exercises, sets, and reps. Shows your history, tracks personal records, and has preset routines you can follow or customize." },
 ];
 
 // ─── Storage Keys ──────────────────────────────────────────────────

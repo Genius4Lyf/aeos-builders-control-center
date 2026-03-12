@@ -60,6 +60,29 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
 
   const canGoStep2 = name.trim() && desc.trim();
   const canGoStep3 = skillLevel && projectStage;
+
+  // API key format validation
+  const keyValidation = (() => {
+    const key = apiKey.trim();
+    if (!key) return { valid: false, message: "", severity: "" };
+    if (model === "gemini") {
+      if (key.length < 30) return { valid: false, message: "Key looks too short for Gemini", severity: "warning" };
+      if (key.startsWith("AIza")) return { valid: true, message: "Format looks correct", severity: "success" };
+      return { valid: false, message: "Gemini keys typically start with \"AIza\"", severity: "warning" };
+    }
+    if (model === "openai") {
+      if (key.startsWith("sk-") && key.length > 20) return { valid: true, message: "Format looks correct", severity: "success" };
+      if (!key.startsWith("sk-")) return { valid: false, message: "OpenAI keys start with \"sk-\"", severity: "warning" };
+      return { valid: false, message: "Key looks too short", severity: "warning" };
+    }
+    if (model === "claude") {
+      if (key.startsWith("sk-ant-") && key.length > 20) return { valid: true, message: "Format looks correct", severity: "success" };
+      if (!key.startsWith("sk-ant-")) return { valid: false, message: "Claude keys start with \"sk-ant-\"", severity: "warning" };
+      return { valid: false, message: "Key looks too short", severity: "warning" };
+    }
+    return { valid: true, message: "", severity: "" };
+  })();
+
   const canSubmit = canGoStep2 && apiKey.trim() && !busy;
 
   async function go() {
@@ -193,14 +216,16 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
 
               {/* Examples */}
               <div style={{ marginBottom: 24 }}>
-                <Label>TRY AN EXAMPLE</Label>
+                <Label>QUICK START WITH AN EXAMPLE</Label>
                 <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                   {EXAMPLES.map(ex => (
-                    <button key={ex.name} onClick={() => { setName(ex.name); setDesc(ex.desc); }} disabled={busy}
-                      style={{ padding: "8px 16px", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.42)", cursor: "pointer", transition: "all 0.2s" }}
-                      onMouseEnter={e => { e.target.style.borderColor = "rgba(232,197,71,0.3)"; e.target.style.color = "rgba(255,255,255,0.75)" }}
-                      onMouseLeave={e => { e.target.style.borderColor = "rgba(255,255,255,0.08)"; e.target.style.color = "rgba(255,255,255,0.42)" }}>
-                      {ex.name}
+                    <button key={ex.name} disabled={busy}
+                      onClick={() => { setName(ex.name); setDesc(ex.desc); }}
+                      style={{ flex: "1 1 180px", padding: "12px 14px", background: name === ex.name ? "rgba(232,197,71,0.1)" : "rgba(255,255,255,0.03)", border: `1px solid ${name === ex.name ? "rgba(232,197,71,0.35)" : "rgba(255,255,255,0.08)"}`, borderRadius: 10, cursor: "pointer", transition: "all 0.2s", textAlign: "left" }}
+                      onMouseEnter={e => { if (name !== ex.name) { e.currentTarget.style.borderColor = "rgba(232,197,71,0.2)"; e.currentTarget.style.background = "rgba(255,255,255,0.05)"; } }}
+                      onMouseLeave={e => { if (name !== ex.name) { e.currentTarget.style.borderColor = "rgba(255,255,255,0.08)"; e.currentTarget.style.background = "rgba(255,255,255,0.03)"; } }}>
+                      <div style={{ fontFamily: "Syne,sans-serif", fontSize: 12, fontWeight: 700, color: name === ex.name ? "#E8C547" : "rgba(255,255,255,0.6)", marginBottom: 4 }}>{ex.name}</div>
+                      <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.25)", lineHeight: 1.5, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{ex.desc}</div>
                     </button>
                   ))}
                 </div>
@@ -377,7 +402,11 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
 
               {/* API Key */}
               <div style={{ marginBottom: 28 }}>
-                <Label>{selectedModel?.full?.toUpperCase()} API KEY</Label>
+                <Label>{selectedModel?.full?.toUpperCase()} API KEY
+                  {model === "gemini" && <span style={{ color: "rgba(255,255,255,0.12)", fontWeight: 400 }}> · aistudio.google.com/apikey</span>}
+                  {model === "openai" && <span style={{ color: "rgba(255,255,255,0.12)", fontWeight: 400 }}> · platform.openai.com/api-keys</span>}
+                  {model === "claude" && <span style={{ color: "rgba(255,255,255,0.12)", fontWeight: 400 }}> · console.anthropic.com/settings/keys</span>}
+                </Label>
                 {import.meta.env[`VITE_${selectedModel?.id?.toUpperCase()}_API_KEY`] ? (
                   <div style={{ width: "100%", boxSizing: "border-box", background: `rgba(${rgb(selectedModel?.color || "#4FC4CF")},0.1)`, border: `1px solid rgba(${rgb(selectedModel?.color || "#4FC4CF")},0.3)`, borderRadius: 10, padding: "14px 16px", fontFamily: "JetBrains Mono,monospace", fontSize: 12, color: selectedModel?.color || "#4FC4CF", display: "flex", alignItems: "center", gap: 10 }}>
                     ✓ API Key loaded from environment
@@ -387,14 +416,35 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
                     <div style={{ position: "relative" }}>
                       <input value={apiKey} onChange={e => updateApiKey(e.target.value)} onKeyDown={e => e.key === "Enter" && go()}
                         type={showKey ? "text" : "password"} placeholder={`Paste your ${selectedModel?.name} API key…`} disabled={busy}
-                        style={{ width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.05)", border: `1px solid ${apiKey ? `rgba(${rgb(selectedModel?.color || "#fff")},0.4)` : "rgba(255,255,255,0.08)"}`, borderRadius: 10, padding: "13px 50px 13px 16px", fontFamily: "JetBrains Mono,monospace", fontSize: 13, color: "rgba(255,255,255,0.85)", outline: "none", transition: "border-color 0.2s" }}
+                        style={{
+                          width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.05)",
+                          border: `1px solid ${
+                            apiKey
+                              ? keyValidation.severity === "success" ? "rgba(126,232,162,0.4)"
+                              : keyValidation.severity === "warning" ? "rgba(255,179,71,0.4)"
+                              : `rgba(${rgb(selectedModel?.color || "#fff")},0.4)`
+                              : "rgba(255,255,255,0.08)"
+                          }`,
+                          borderRadius: 10, padding: "13px 50px 13px 16px", fontFamily: "JetBrains Mono,monospace", fontSize: 13, color: "rgba(255,255,255,0.85)", outline: "none", transition: "border-color 0.2s",
+                        }}
                       />
                       <button onClick={() => setShowKey(!showKey)}
                         style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", background: "none", border: "none", padding: 4, cursor: "pointer", fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.3)" }}>
                         {showKey ? "HIDE" : "SHOW"}
                       </button>
                     </div>
-                    <div style={{ marginTop: 6, fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.18)" }}>Stored locally · never sent anywhere except {selectedModel?.name}</div>
+                    <div style={{ marginTop: 6, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.18)" }}>Stored locally · never sent anywhere except {selectedModel?.name}</div>
+                      {keyValidation.message && (
+                        <div style={{
+                          fontFamily: "JetBrains Mono,monospace", fontSize: 10, letterSpacing: 0.5,
+                          color: keyValidation.severity === "success" ? "#7EE8A2" : "#FFB347",
+                          display: "flex", alignItems: "center", gap: 4,
+                        }}>
+                          {keyValidation.severity === "success" ? "✓" : "⚠"} {keyValidation.message}
+                        </div>
+                      )}
+                    </div>
                   </>
                 )}
               </div>
@@ -404,12 +454,19 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
                   style={{ padding: "14px 20px", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 12, fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.4)", cursor: "pointer", letterSpacing: 2 }}>
                   ← BACK
                 </button>
-                <button onClick={go} disabled={!canSubmit}
-                  style={{ flex: 1, padding: "16px", background: !canSubmit ? "rgba(255,255,255,0.06)" : "linear-gradient(135deg,#E8C547 0%,#FF8A65 100%)", border: "none", borderRadius: 12, fontFamily: "Syne,sans-serif", fontSize: 14, fontWeight: 700, color: !canSubmit ? "rgba(255,255,255,0.22)" : "#0A0A0F", cursor: !canSubmit ? "not-allowed" : "pointer", transition: "all 0.3s", boxShadow: canSubmit ? "0 0 30px rgba(232,197,71,0.25)" : "none", letterSpacing: 2, display: "flex", alignItems: "center", justifyContent: "center", gap: 12 }}>
-                  {busy
-                    ? <><span style={{ display: "inline-block", animation: "spin 1s linear infinite", fontSize: 16 }}>◌</span> ANALYZING ACROSS 11 LAYERS…</>
-                    : "GENERATE MY BLUEPRINT →"}
-                </button>
+                <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
+                  <button onClick={go} disabled={!canSubmit}
+                    style={{ width: "100%", padding: "16px", background: !canSubmit ? "rgba(255,255,255,0.06)" : "linear-gradient(135deg,#E8C547 0%,#FF8A65 100%)", border: "none", borderRadius: 12, fontFamily: "Syne,sans-serif", fontSize: 14, fontWeight: 700, color: !canSubmit ? "rgba(255,255,255,0.22)" : "#0A0A0F", cursor: !canSubmit ? "not-allowed" : "pointer", transition: "all 0.3s", boxShadow: canSubmit ? "0 0 30px rgba(232,197,71,0.25)" : "none", letterSpacing: 2, display: "flex", alignItems: "center", justifyContent: "center", gap: 12 }}>
+                    {busy
+                      ? <><span style={{ display: "inline-block", animation: "spin 1s linear infinite", fontSize: 16 }}>◌</span> ANALYZING ACROSS 11 LAYERS…</>
+                      : "GENERATE MY BLUEPRINT →"}
+                  </button>
+                  {canSubmit && keyValidation.severity === "warning" && (
+                    <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "#FFB347", textAlign: "center" }}>
+                      ⚠ Key format may be incorrect — generation might fail
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           )}

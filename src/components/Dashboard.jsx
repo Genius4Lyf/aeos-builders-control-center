@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { LAYERS, PHASES, LAYER_CONNECTIONS } from "../constants";
-import { rgb, exportMarkdown, downloadFile, getShareUrl } from "../utils";
+import { rgb, exportMarkdown, downloadFile, getShareUrl, shouldShowTutorial, resetTutorial } from "../utils";
 import { ProgressRing } from "./ui";
 import LayerPanel from "./LayerPanel";
 import ErrorLab from "./ErrorLab";
 import BirdEyeView from "./BirdEyeView";
 import CompareView from "./CompareView";
+import TutorialOverlay from "./TutorialOverlay";
 
 export default function Dashboard({ name, blueprint, config, onReset, checked, onToggle, notes, onNote, answers, onAnswer, onDeepenLayer, modelId, apiKey }) {
   const [activeView, setActiveView] = useState("layers"); // layers | errorlab
@@ -16,6 +17,7 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
   const [guidedMode, setGuidedMode] = useState(() => config?.skillLevel === "guided");
   const [shareModal, setShareModal] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
+  const [showTutorial, setShowTutorial] = useState(() => shouldShowTutorial());
 
   // Guided mode path: use recommendedPath or fall back to all layer IDs
   const guidedPath = (blueprint.recommendedPath?.length > 0
@@ -250,7 +252,7 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
         </div>
 
         {/* Maturity + Health + Progress */}
-        <div className="topbar-stats" style={{ display: "flex", alignItems: "center", gap: 16 }}>
+        <div className="topbar-stats" data-tour="stats" style={{ display: "flex", alignItems: "center", gap: 16 }}>
           {blueprint.maturityScore != null && (
             <div style={{ textAlign: "center" }}>
               <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 14, fontWeight: 500, color: blueprint.maturityScore > 60 ? "#7EE8A2" : blueprint.maturityScore > 30 ? "#FFB347" : "#FF5A5A" }}>
@@ -274,8 +276,8 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
           </div>
         </div>
 
-        <div className="topbar-actions" style={{ display: "flex", gap: 6 }}>
-          <button onClick={() => setGuidedMode(!guidedMode)} style={{ padding: "7px 14px", background: guidedMode ? "rgba(126,232,162,0.1)" : "rgba(255,255,255,0.05)", border: `1px solid ${guidedMode ? "rgba(126,232,162,0.3)" : "rgba(255,255,255,0.08)"}`, borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: guidedMode ? "#7EE8A2" : "rgba(255,255,255,0.4)", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
+        <div className="topbar-actions" data-tour="actions" style={{ display: "flex", gap: 6 }}>
+          <button data-tour="mode-toggle" onClick={() => setGuidedMode(!guidedMode)} style={{ padding: "7px 14px", background: guidedMode ? "rgba(126,232,162,0.1)" : "rgba(255,255,255,0.05)", border: `1px solid ${guidedMode ? "rgba(126,232,162,0.3)" : "rgba(255,255,255,0.08)"}`, borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: guidedMode ? "#7EE8A2" : "rgba(255,255,255,0.4)", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
             {guidedMode ? "GUIDED" : "ALL"}
           </button>
           <button onClick={() => setActiveView(activeView === "birdseye" ? "layers" : "birdseye")} style={{ padding: "7px 14px", background: activeView === "birdseye" ? "rgba(79,196,207,0.1)" : "rgba(255,255,255,0.05)", border: `1px solid ${activeView === "birdseye" ? "rgba(79,196,207,0.3)" : "rgba(255,255,255,0.08)"}`, borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: activeView === "birdseye" ? "#4FC4CF" : "rgba(255,255,255,0.4)", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
@@ -287,6 +289,9 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
           <button onClick={handleExport} style={{ padding: "7px 14px", background: "rgba(232,197,71,0.08)", border: "1px solid rgba(232,197,71,0.2)", borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "#E8C547", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
             EXPORT
           </button>
+          <button onClick={() => { resetTutorial(); setShowTutorial(true); }} style={{ padding: "7px 14px", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.4)", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
+            TOUR
+          </button>
           <button onClick={onReset} style={{ padding: "7px 14px", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.4)", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
             NEW
           </button>
@@ -297,7 +302,7 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
         /* ─── GUIDED MODE ─── */
         <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}>
           {/* Progress Trail */}
-          <div className="guided-trail" style={{ padding: "16px 24px 12px", borderBottom: "1px solid rgba(255,255,255,0.05)", overflowX: "auto" }}>
+          <div className="guided-trail" data-tour="guided-trail" style={{ padding: "16px 24px 12px", borderBottom: "1px solid rgba(255,255,255,0.05)", overflowX: "auto" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 4, minWidth: "max-content" }}>
               {guidedPath.map((lid, i) => {
                 const l = LAYERS.find(x => x.id === lid);
@@ -356,7 +361,7 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
           )}
 
           {/* Guided Content */}
-          <div style={{ flex: 1, overflowY: "auto", padding: "24px 28px", maxWidth: 900, margin: "0 auto", width: "100%" }} className="dashboard-main">
+          <div data-tour="main-content" style={{ flex: 1, overflowY: "auto", padding: "24px 28px", maxWidth: 900, margin: "0 auto", width: "100%" }} className="dashboard-main">
             {activeView === "layers" && (
               <>
                 {/* Guided tip for current layer */}
@@ -369,7 +374,7 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                 {layer && <LayerPanel layer={layer} data={data} checked={checked} onToggle={onToggle} notes={notes} onNote={onNote} answers={answers} onAnswer={onAnswer} onDeepenLayer={onDeepenLayer} projectName={name} aiToolName={config?.aiToolName} onNavigateLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }} />}
 
                 {/* Prev/Next Navigation */}
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 20, gap: 12 }}>
+                <div data-tour="guided-nav" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 20, gap: 12 }}>
                   <button
                     onClick={() => { if (guidedCurrent > 0) setActiveLayer(guidedPath[guidedCurrent - 1]); }}
                     disabled={guidedCurrent <= 0}
@@ -453,7 +458,7 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
           {sidebarOpen && <div className="sidebar-backdrop" onClick={() => setSidebarOpen(false)} style={{ display: "none", position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", zIndex: 199 }} />}
 
           {/* Sidebar */}
-          <div className={`dashboard-sidebar ${sidebarOpen ? "open" : ""}`} style={{ width: 230, flexShrink: 0, borderRight: "1px solid rgba(255,255,255,0.05)", padding: "12px 0", display: "flex", flexDirection: "column", gap: 2, overflowY: "auto", background: "#0A0A0F" }}>
+          <div className={`dashboard-sidebar ${sidebarOpen ? "open" : ""}`} data-tour="sidebar" style={{ width: 230, flexShrink: 0, borderRight: "1px solid rgba(255,255,255,0.05)", padding: "12px 0", display: "flex", flexDirection: "column", gap: 2, overflowY: "auto", background: "#0A0A0F" }}>
 
             {/* Core Risk */}
             {blueprint.coreRisk && (
@@ -505,7 +510,7 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
             )}
 
             {/* View Switcher */}
-            <div style={{ margin: "0 10px 8px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>
+            <div data-tour="view-switcher" style={{ margin: "0 10px 8px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>
               {[
                 { id: "layers", label: "LAYERS", color: "#E8C547" },
                 { id: "birdseye", label: "MAP", color: "#4FC4CF" },
@@ -584,7 +589,7 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
           </div>
 
           {/* Main Content */}
-          <div style={{ flex: 1, padding: "24px 28px", overflowY: "auto" }} className="dashboard-main">
+          <div data-tour="main-content" style={{ flex: 1, padding: "24px 28px", overflowY: "auto" }} className="dashboard-main">
             {activeView === "layers" && (
               <>
                 {blueprint.projectSummary && (
@@ -682,6 +687,9 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
           </div>
         </div>
       )}
+
+      {/* ─── Tutorial Overlay ─── */}
+      {showTutorial && <TutorialOverlay onClose={() => setShowTutorial(false)} />}
 
       {/* ─── Milestone Toasts ─── */}
       {toasts.length > 0 && (

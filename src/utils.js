@@ -214,3 +214,19 @@ export function downloadFile(content, filename, type = "text/markdown") {
   a.click();
   URL.revokeObjectURL(url);
 }
+
+// ─── Tutorial ───────────────────────────────────────────────────────
+
+const TUTORIAL_KEY = "aeos-tutorial-seen";
+
+export function shouldShowTutorial() {
+  return !localStorage.getItem(TUTORIAL_KEY);
+}
+
+export function resetTutorial() {
+  localStorage.removeItem(TUTORIAL_KEY);
+}
+
+export function markTutorialSeen() {
+  localStorage.setItem(TUTORIAL_KEY, "1");
+}
