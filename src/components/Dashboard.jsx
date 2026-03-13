@@ -13,6 +13,7 @@ import CodeWorkspace from "./CodeWorkspace";
 import TutorialOverlay from "./TutorialOverlay";
 
 export default function Dashboard({ name, blueprint, config, onReset, checked, onToggle, notes, onNote, answers, onAnswer, onDeepenLayer, modelId, apiKey, disciplineMode, onToggleDiscipline, onAddFeature, addingFeature, onRefreshSteps, refreshingSteps }) {
+  const [section, setSection] = useState(() => blueprint?.research ? "research" : "blueprint"); // top-level: research | blueprint
   const [activeView, setActiveView] = useState("layers"); // layers | errorlab
   const [activeLayer, setActiveLayer] = useState(() => {
     return blueprint.recommendedPath?.[0] || "intent";
@@ -412,7 +413,51 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
         </div>
       </div>
 
-      {guidedMode ? (
+      {/* ─── Section Switcher: Research | Blueprint ─── */}
+      <div style={{
+        display: "flex", alignItems: "center", gap: 0, padding: "0 24px",
+        borderBottom: "1px solid rgba(255,255,255,0.06)", background: "rgba(10,10,15,0.6)",
+        flexShrink: 0,
+      }}>
+        <button onClick={() => setSection("research")}
+          style={{
+            padding: "12px 20px", cursor: "pointer", position: "relative",
+            background: "transparent", border: "none",
+            fontFamily: "Syne,sans-serif", fontSize: 13, fontWeight: 700, letterSpacing: 1,
+            color: section === "research" ? "#14B8A6" : "rgba(255,255,255,0.3)",
+            transition: "color 0.2s",
+          }}>
+          MY RESEARCH
+          {section === "research" && <div style={{ position: "absolute", bottom: 0, left: 12, right: 12, height: 2, background: "#14B8A6", borderRadius: "2px 2px 0 0" }} />}
+        </button>
+        <button onClick={() => setSection("blueprint")}
+          style={{
+            padding: "12px 20px", cursor: "pointer", position: "relative",
+            background: "transparent", border: "none",
+            fontFamily: "Syne,sans-serif", fontSize: 13, fontWeight: 700, letterSpacing: 1,
+            color: section === "blueprint" ? "#E8C547" : "rgba(255,255,255,0.3)",
+            transition: "color 0.2s",
+          }}>
+          BLUEPRINT
+          {section === "blueprint" && <div style={{ position: "absolute", bottom: 0, left: 12, right: 12, height: 2, background: "#E8C547", borderRadius: "2px 2px 0 0" }} />}
+        </button>
+        {section === "research" && !blueprint?.research && (
+          <span style={{ marginLeft: 12, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.15)" }}>
+            Research data will appear after your next blueprint generation
+          </span>
+        )}
+      </div>
+
+      {/* ─── Research Section ─── */}
+      {section === "research" ? (
+        <div style={{ flex: 1, overflowY: "auto", padding: "24px 28px", maxWidth: 960, margin: "0 auto", width: "100%" }}>
+          <ResearchView
+            blueprint={blueprint}
+            skillLevel={config?.skillLevel}
+            onNavigateLayer={lid => { setActiveLayer(lid); setSection("blueprint"); setActiveView("layers"); }}
+          />
+        </div>
+      ) : guidedMode ? (
         /* ─── GUIDED MODE ─── */
         <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}>
           {/* Progress Trail */}
@@ -517,17 +562,6 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                 display: "flex", alignItems: "center", gap: 5, transition: "all 0.2s",
               }}>
               <span style={{ fontSize: 10 }}>✦</span> PROMPTS
-            </button>
-            <button onClick={() => setActiveView(activeView === "research" ? "layers" : "research")}
-              style={{
-                padding: "6px 14px", borderRadius: 7, cursor: "pointer",
-                background: activeView === "research" ? "rgba(20,184,166,0.1)" : "rgba(255,255,255,0.03)",
-                border: `1px solid ${activeView === "research" ? "rgba(20,184,166,0.25)" : "rgba(255,255,255,0.06)"}`,
-                fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
-                color: activeView === "research" ? "#14B8A6" : "rgba(255,255,255,0.3)",
-                display: "flex", alignItems: "center", gap: 5, transition: "all 0.2s",
-              }}>
-              <span style={{ fontSize: 10 }}>◎</span> RESEARCH
             </button>
             <button onClick={() => setActiveView(activeView === "diagrams" ? "layers" : "diagrams")}
               style={{
@@ -669,13 +703,6 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
               />
             )}
 
-            {activeView === "research" && (
-              <ResearchView
-                blueprint={blueprint}
-                skillLevel={config?.skillLevel}
-                onNavigateLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
-              />
-            )}
 
             {activeView === "diagrams" && (
               <DiagramsView
@@ -767,7 +794,6 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
               {[
                 { id: "layers", label: "LAYERS", color: "#E8C547" },
                 { id: "code", label: "CODE", color: "#7EE8A2", locked: !isCodeUnlocked },
-                { id: "research", label: "RESEARCH", color: "#14B8A6" },
                 { id: "diagrams", label: "DIAGRAMS", color: "#4FC4CF" },
                 { id: "birdseye", label: "MAP", color: "#4FC4CF" },
                 { id: "compare", label: "COMPARE", color: "#B39DDB" },
@@ -885,13 +911,6 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
               />
             )}
 
-            {activeView === "research" && (
-              <ResearchView
-                blueprint={blueprint}
-                skillLevel={config?.skillLevel}
-                onNavigateLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
-              />
-            )}
 
             {activeView === "diagrams" && (
               <DiagramsView
