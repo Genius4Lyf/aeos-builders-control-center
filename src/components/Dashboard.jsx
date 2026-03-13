@@ -23,6 +23,7 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
   const [shareModal, setShareModal] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
   const [showTutorial, setShowTutorial] = useState(() => shouldShowTutorial());
+  const [menuOpen, setMenuOpen] = useState(false);
 
   // Guided mode path: use recommendedPath, then append any missing layers to ensure all 11 are shown
   const guidedPath = (() => {
@@ -377,39 +378,137 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
           </div>
         </div>
 
-        <div className="topbar-actions" data-tour="actions" style={{ display: "flex", gap: 6 }}>
-          <button data-tour="mode-toggle" onClick={() => setGuidedMode(!guidedMode)} style={{ padding: "7px 14px", background: guidedMode ? "rgba(126,232,162,0.1)" : "rgba(255,255,255,0.05)", border: `1px solid ${guidedMode ? "rgba(126,232,162,0.3)" : "rgba(255,255,255,0.08)"}`, borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: guidedMode ? "#7EE8A2" : "rgba(255,255,255,0.4)", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
-            {guidedMode ? "GUIDED" : "ALL"}
+        <div className="topbar-actions" data-tour="actions" style={{ position: "relative" }}>
+          <button
+            onClick={() => setMenuOpen(!menuOpen)}
+            style={{
+              width: 36, height: 36, borderRadius: 8, cursor: "pointer",
+              background: menuOpen ? "rgba(232,197,71,0.1)" : "rgba(255,255,255,0.06)",
+              border: `1px solid ${menuOpen ? "rgba(232,197,71,0.3)" : "rgba(255,255,255,0.1)"}`,
+              display: "flex", alignItems: "center", justifyContent: "center",
+              fontSize: 16, color: menuOpen ? "#E8C547" : "rgba(255,255,255,0.5)",
+              transition: "all 0.2s",
+            }}>
+            {menuOpen ? "✕" : "☰"}
           </button>
-          <button onClick={() => {
-            onToggleDiscipline();
-            // When turning discipline ON, navigate to the first incomplete layer
-            if (!disciplineMode) {
-              const path = guidedMode ? guidedPath : LAYERS.map(l => l.id);
-              const firstIncomplete = path.find(lid => !isLayerComplete(lid));
-              if (firstIncomplete) {
-                setActiveLayer(firstIncomplete);
-                setActiveView("layers");
-              }
-            }
-          }} style={{ padding: "7px 14px", background: disciplineMode ? "rgba(255,138,101,0.12)" : "rgba(255,255,255,0.05)", border: `1px solid ${disciplineMode ? "rgba(255,138,101,0.35)" : "rgba(255,255,255,0.08)"}`, borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: disciplineMode ? "#FF8A65" : "rgba(255,255,255,0.4)", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
-            {disciplineMode ? "🔒 DISCIPLINE" : "🔓 FREE"}
-          </button>
-          <button onClick={() => setActiveView(activeView === "birdseye" ? "layers" : "birdseye")} style={{ padding: "7px 14px", background: activeView === "birdseye" ? "rgba(79,196,207,0.1)" : "rgba(255,255,255,0.05)", border: `1px solid ${activeView === "birdseye" ? "rgba(79,196,207,0.3)" : "rgba(255,255,255,0.08)"}`, borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: activeView === "birdseye" ? "#4FC4CF" : "rgba(255,255,255,0.4)", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
-            MAP
-          </button>
-          <button onClick={() => { setShareModal(true); setShareCopied(false); }} style={{ padding: "7px 14px", background: "rgba(79,196,207,0.08)", border: "1px solid rgba(79,196,207,0.2)", borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "#4FC4CF", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
-            SHARE
-          </button>
-          <button onClick={handleExport} style={{ padding: "7px 14px", background: "rgba(232,197,71,0.08)", border: "1px solid rgba(232,197,71,0.2)", borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "#E8C547", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
-            EXPORT
-          </button>
-          <button onClick={() => { resetTutorial(); setShowTutorial(true); }} style={{ padding: "7px 14px", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.4)", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
-            TOUR
-          </button>
-          <button onClick={onReset} style={{ padding: "7px 14px", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.4)", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
-            NEW
-          </button>
+          {menuOpen && (
+            <>
+              <div onClick={() => setMenuOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 199 }} />
+              <div style={{
+                position: "absolute", top: "calc(100% + 8px)", right: 0, zIndex: 200,
+                width: 220, padding: 6, borderRadius: 12,
+                background: "#16161E", border: "1px solid rgba(255,255,255,0.1)",
+                boxShadow: "0 8px 32px rgba(0,0,0,0.5)",
+                animation: "fadeUp 0.15s ease both",
+              }}>
+                {/* Mode toggle */}
+                <button data-tour="mode-toggle" onClick={() => { setGuidedMode(!guidedMode); setMenuOpen(false); }}
+                  style={{
+                    width: "100%", padding: "10px 14px", borderRadius: 8, cursor: "pointer", textAlign: "left",
+                    background: "transparent", border: "none", display: "flex", alignItems: "center", justifyContent: "space-between",
+                    fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.6)",
+                  }}
+                  onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.04)"}
+                  onMouseLeave={e => e.currentTarget.style.background = "transparent"}
+                >
+                  <span>Layout Mode</span>
+                  <span style={{ color: guidedMode ? "#7EE8A2" : "#E8C547", fontWeight: 700 }}>{guidedMode ? "GUIDED" : "ALL"}</span>
+                </button>
+
+                {/* Discipline toggle */}
+                <button onClick={() => {
+                  onToggleDiscipline();
+                  if (!disciplineMode) {
+                    const path = guidedMode ? guidedPath : LAYERS.map(l => l.id);
+                    const firstIncomplete = path.find(lid => !isLayerComplete(lid));
+                    if (firstIncomplete) { setActiveLayer(firstIncomplete); setSection("blueprint"); setActiveView("layers"); }
+                  }
+                  setMenuOpen(false);
+                }}
+                  style={{
+                    width: "100%", padding: "10px 14px", borderRadius: 8, cursor: "pointer", textAlign: "left",
+                    background: "transparent", border: "none", display: "flex", alignItems: "center", justifyContent: "space-between",
+                    fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.6)",
+                  }}
+                  onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.04)"}
+                  onMouseLeave={e => e.currentTarget.style.background = "transparent"}
+                >
+                  <span>Discipline</span>
+                  <span style={{ color: disciplineMode ? "#FF8A65" : "rgba(255,255,255,0.3)", fontWeight: 700 }}>{disciplineMode ? "ON" : "OFF"}</span>
+                </button>
+
+                <div style={{ height: 1, background: "rgba(255,255,255,0.06)", margin: "4px 10px" }} />
+
+                {/* Map */}
+                <button onClick={() => { setSection("blueprint"); setActiveView(activeView === "birdseye" ? "layers" : "birdseye"); setMenuOpen(false); }}
+                  style={{
+                    width: "100%", padding: "10px 14px", borderRadius: 8, cursor: "pointer", textAlign: "left",
+                    background: "transparent", border: "none",
+                    fontFamily: "JetBrains Mono,monospace", fontSize: 10,
+                    color: activeView === "birdseye" ? "#4FC4CF" : "rgba(255,255,255,0.6)",
+                  }}
+                  onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.04)"}
+                  onMouseLeave={e => e.currentTarget.style.background = "transparent"}
+                >
+                  Layer Map
+                </button>
+
+                {/* Share */}
+                <button onClick={() => { setShareModal(true); setShareCopied(false); setMenuOpen(false); }}
+                  style={{
+                    width: "100%", padding: "10px 14px", borderRadius: 8, cursor: "pointer", textAlign: "left",
+                    background: "transparent", border: "none",
+                    fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.6)",
+                  }}
+                  onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.04)"}
+                  onMouseLeave={e => e.currentTarget.style.background = "transparent"}
+                >
+                  Share Blueprint
+                </button>
+
+                {/* Export */}
+                <button onClick={() => { handleExport(); setMenuOpen(false); }}
+                  style={{
+                    width: "100%", padding: "10px 14px", borderRadius: 8, cursor: "pointer", textAlign: "left",
+                    background: "transparent", border: "none",
+                    fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.6)",
+                  }}
+                  onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.04)"}
+                  onMouseLeave={e => e.currentTarget.style.background = "transparent"}
+                >
+                  Export Markdown
+                </button>
+
+                <div style={{ height: 1, background: "rgba(255,255,255,0.06)", margin: "4px 10px" }} />
+
+                {/* Tour */}
+                <button onClick={() => { resetTutorial(); setShowTutorial(true); setMenuOpen(false); }}
+                  style={{
+                    width: "100%", padding: "10px 14px", borderRadius: 8, cursor: "pointer", textAlign: "left",
+                    background: "transparent", border: "none",
+                    fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.4)",
+                  }}
+                  onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.04)"}
+                  onMouseLeave={e => e.currentTarget.style.background = "transparent"}
+                >
+                  Restart Tour
+                </button>
+
+                {/* New Project */}
+                <button onClick={() => { onReset(); setMenuOpen(false); }}
+                  style={{
+                    width: "100%", padding: "10px 14px", borderRadius: 8, cursor: "pointer", textAlign: "left",
+                    background: "transparent", border: "none",
+                    fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "#FF5A5A",
+                  }}
+                  onMouseEnter={e => e.currentTarget.style.background = "rgba(255,50,50,0.06)"}
+                  onMouseLeave={e => e.currentTarget.style.background = "transparent"}
+                >
+                  New Project
+                </button>
+              </div>
+            </>
+          )}
         </div>
       </div>
 
