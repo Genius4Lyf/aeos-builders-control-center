@@ -7,9 +7,9 @@ import PromptBuilder from "./PromptBuilder";
 
 // Sprint grouping: map layer phases to sprint labels
 const SPRINT_MAP = {
-  plan: { num: 1, label: "Sprint 1 — Foundation", desc: "Define what you're building and how it's structured", color: "#E8C547" },
-  build: { num: 2, label: "Sprint 2 — Core Build", desc: "Set up your workspace and build the core features", color: "#7EE8A2" },
-  ship: { num: 3, label: "Sprint 3 — Harden & Ship", desc: "Secure, test, deploy, and prepare for users", color: "#FF8A65" },
+  plan: { num: 1, label: "Sprint 1 — Plan & Design", desc: "Define data models, API contracts, and project structure before writing code", color: "#E8C547" },
+  build: { num: 2, label: "Sprint 2 — Core Development", desc: "Build the frontend, backend, and integrate your core features", color: "#7EE8A2" },
+  ship: { num: 3, label: "Sprint 3 — Harden & Ship", desc: "Add security, tests, CI/CD, and deploy to production", color: "#FF8A65" },
 };
 
 // Difficulty badge colors
@@ -35,6 +35,54 @@ export default function CodeWorkspace({
   const [skippedSteps, setSkippedSteps] = useState({});
   const [editingPrompt, setEditingPrompt] = useState(null); // globalIdx being edited
   const [editedPrompts, setEditedPrompts] = useState({}); // globalIdx → edited prompt text
+  const [setupChecks, setSetupChecks] = useState({ init: false, config: false, aiTool: false });
+  const [expandedSetup, setExpandedSetup] = useState("init"); // "init" | "config" | "aiTool" | null
+
+  // ─── Project Init Prompt ────────────────────────────────────────────
+  const initPrompt = useMemo(() => {
+    const stack = config?.techStack || {};
+    const desc = blueprint?.projectSummary || "";
+    const configs = blueprint?.layers?.tooling?.starterConfigs || [];
+
+    let p = `I'm starting a new project called "${name}"`;
+    if (desc) p += ` — ${desc}`;
+    p += `\n\nTech Stack:`;
+    if (stack.frontend) p += `\n- Frontend: ${stack.frontend}`;
+    if (stack.backend) p += `\n- Backend: ${stack.backend}`;
+    if (stack.database) p += `\n- Database: ${stack.database}`;
+    if (stack.hosting) p += `\n- Hosting/Deploy: ${stack.hosting}`;
+
+    p += `\n\nPlease initialize this project from scratch:`;
+    p += `\n1. Create the project using the appropriate scaffolding tool for the stack above`;
+    p += `\n2. Install all necessary dependencies (including dev dependencies for linting, formatting, testing)`;
+    if (stack.backend) p += `\n3. Set up the backend server with ${stack.backend} and basic routing`;
+    if (stack.database) p += `\n${stack.backend ? "4" : "3"}. Install and configure the ${stack.database} ORM/driver with a connection setup`;
+    p += `\n${stack.backend && stack.database ? "5" : stack.backend || stack.database ? "4" : "3"}. Create a professional folder structure:`;
+    p += `\n   - Separate concerns (components, pages/routes, utils, services, config)`;
+    if (stack.backend) p += `\n   - Backend: routes, controllers/handlers, models, middleware, config`;
+    p += `\n   - Shared: types, constants, validation schemas`;
+
+    if (configs.length) {
+      p += `\n\nCreate these configuration files:`;
+      configs.forEach(c => {
+        p += `\n- ${c.filename} — ${c.description}`;
+      });
+    }
+
+    p += `\n\nAlso:`;
+    p += `\n- Initialize git with a proper .gitignore`;
+    p += `\n- Add useful npm scripts (dev, build, lint, format${stack.backend ? ", start" : ""})`;
+    p += `\n- Set up environment variables (.env.example with all needed vars)`;
+    p += `\n\nAfter setup, verify the dev server starts successfully. I should see a working blank app.`;
+
+    return p;
+  }, [config, blueprint, name]);
+
+  // ─── Workspace Configs ────────────────────────────────────────────
+  const starterConfigs = useMemo(() => blueprint?.layers?.tooling?.starterConfigs || [], [blueprint]);
+  const toolConfig = useMemo(() => blueprint?.layers?.ai_workflow?.toolConfig || null, [blueprint]);
+  const setupSteps = toolConfig?.setupSteps || [];
+  const allSetupDone = setupChecks.init && setupChecks.config && setupChecks.aiTool;
 
   // Aggregate all buildSteps from all layers into a flat, ordered sequence
   const allSteps = useMemo(() => {
@@ -177,10 +225,249 @@ export default function CodeWorkspace({
         </div>
         <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.35)", lineHeight: 1.7 }}>
           {config?.skillLevel === "guided"
-            ? "Follow these steps in order — each one has a prompt you can copy-paste into your AI tool. Check them off as you go."
-            : "Ordered coding sequence aggregated from all layers. Each step has a ready-to-paste prompt for your AI tool."
+            ? "Follow this from top to bottom — initialize your project, configure your workspace, then work through each coding step. Every prompt is ready to paste into your AI tool."
+            : "Full development sequence: project init → workspace setup → coding steps. Each prompt is ready to paste into your AI tool."
           }
         </div>
+      </div>
+
+      {/* ═══════════════════════════════════════════════════════════════
+          GETTING STARTED — Phase 0: Init + Configure + AI Tool Setup
+          ═══════════════════════════════════════════════════════════════ */}
+      <div style={{ marginBottom: 24 }}>
+        <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.15)", letterSpacing: 3, marginBottom: 10 }}>
+          GETTING STARTED {allSetupDone ? <span style={{ color: "#7EE8A2", letterSpacing: 1 }}>✓ COMPLETE</span> : ""}
+        </div>
+
+        {/* ── Step 0: Initialize Project ── */}
+        <div style={{
+          marginBottom: 8, borderRadius: 12, overflow: "hidden",
+          background: setupChecks.init ? "rgba(126,232,162,0.03)" : "rgba(79,196,207,0.03)",
+          border: `1px solid ${setupChecks.init ? "rgba(126,232,162,0.12)" : expandedSetup === "init" ? "rgba(79,196,207,0.2)" : "rgba(255,255,255,0.06)"}`,
+          transition: "all 0.2s",
+        }}>
+          <div
+            onClick={() => setExpandedSetup(expandedSetup === "init" ? null : "init")}
+            style={{ padding: "14px 16px", cursor: "pointer", display: "flex", alignItems: "center", gap: 12 }}
+          >
+            <button
+              onClick={e => { e.stopPropagation(); setSetupChecks(p => ({ ...p, init: !p.init })); }}
+              style={{
+                width: 22, height: 22, borderRadius: 6, cursor: "pointer", flexShrink: 0,
+                background: setupChecks.init ? "#4FC4CF" : "rgba(255,255,255,0.04)",
+                border: `1.5px solid ${setupChecks.init ? "#4FC4CF" : "rgba(255,255,255,0.15)"}`,
+                display: "flex", alignItems: "center", justifyContent: "center",
+                color: setupChecks.init ? "#0A0A0F" : "transparent", fontSize: 12, fontWeight: 700,
+              }}>
+              {setupChecks.init ? "✓" : ""}
+            </button>
+            <div style={{ flex: 1 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.2)" }}>STEP 0</span>
+                <span style={{ fontFamily: "Syne,sans-serif", fontSize: 14, fontWeight: 700, color: setupChecks.init ? "rgba(255,255,255,0.4)" : "#4FC4CF" }}>
+                  Initialize Project
+                </span>
+              </div>
+              <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.3)", marginTop: 2 }}>
+                Paste this prompt into {config?.aiToolName || "your AI tool"} to scaffold the entire project
+              </div>
+            </div>
+            <span style={{ fontSize: 12, color: "rgba(255,255,255,0.2)", transform: expandedSetup === "init" ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.2s" }}>▾</span>
+          </div>
+          {expandedSetup === "init" && (
+            <div style={{ padding: "0 16px 16px" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+                <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "#4FC4CF", letterSpacing: 2 }}>
+                  INITIALIZATION PROMPT FOR {(config?.aiToolName || "AI TOOL").toUpperCase()}
+                </span>
+                <CopyButton text={initPrompt} color="#4FC4CF" />
+              </div>
+              <pre style={{
+                padding: 14, borderRadius: 10,
+                background: "rgba(0,0,0,0.35)", border: "1px solid rgba(79,196,207,0.12)",
+                fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.65)",
+                whiteSpace: "pre-wrap", wordBreak: "break-word", lineHeight: 1.7,
+                maxHeight: 350, overflow: "auto",
+              }}>{initPrompt}</pre>
+              {config?.skillLevel === "guided" && (
+                <div style={{ marginTop: 10, padding: "10px 12px", borderRadius: 8, background: "rgba(232,197,71,0.04)", border: "1px solid rgba(232,197,71,0.1)" }}>
+                  <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "#E8C547", letterSpacing: 2, marginBottom: 4 }}>HOW TO USE THIS</div>
+                  <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.4)", lineHeight: 1.7 }}>
+                    1. Open {config?.aiToolName || "your AI tool"} in your terminal or IDE{"\n"}
+                    2. Copy the prompt above and paste it{"\n"}
+                    3. Let the AI create everything — it will set up folders, install packages, and create config files{"\n"}
+                    4. When it's done, check the checkbox above and move to workspace configuration
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* ── Step 1: Configure Workspace ── */}
+        <div style={{
+          marginBottom: 8, borderRadius: 12, overflow: "hidden",
+          background: setupChecks.config ? "rgba(126,232,162,0.03)" : "rgba(255,213,79,0.03)",
+          border: `1px solid ${setupChecks.config ? "rgba(126,232,162,0.12)" : expandedSetup === "config" ? "rgba(255,213,79,0.2)" : "rgba(255,255,255,0.06)"}`,
+          transition: "all 0.2s",
+        }}>
+          <div
+            onClick={() => setExpandedSetup(expandedSetup === "config" ? null : "config")}
+            style={{ padding: "14px 16px", cursor: "pointer", display: "flex", alignItems: "center", gap: 12 }}
+          >
+            <button
+              onClick={e => { e.stopPropagation(); setSetupChecks(p => ({ ...p, config: !p.config })); }}
+              style={{
+                width: 22, height: 22, borderRadius: 6, cursor: "pointer", flexShrink: 0,
+                background: setupChecks.config ? "#FFD54F" : "rgba(255,255,255,0.04)",
+                border: `1.5px solid ${setupChecks.config ? "#FFD54F" : "rgba(255,255,255,0.15)"}`,
+                display: "flex", alignItems: "center", justifyContent: "center",
+                color: setupChecks.config ? "#0A0A0F" : "transparent", fontSize: 12, fontWeight: 700,
+              }}>
+              {setupChecks.config ? "✓" : ""}
+            </button>
+            <div style={{ flex: 1 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.2)" }}>STEP 1</span>
+                <span style={{ fontFamily: "Syne,sans-serif", fontSize: 14, fontWeight: 700, color: setupChecks.config ? "rgba(255,255,255,0.4)" : "#FFD54F" }}>
+                  Configure Workspace
+                </span>
+              </div>
+              <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.3)", marginTop: 2 }}>
+                {starterConfigs.length} config files to review and apply to your project
+              </div>
+            </div>
+            <span style={{ fontSize: 12, color: "rgba(255,255,255,0.2)", transform: expandedSetup === "config" ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.2s" }}>▾</span>
+          </div>
+          {expandedSetup === "config" && (
+            <div style={{ padding: "0 16px 16px" }}>
+              {starterConfigs.length > 0 ? (
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  {starterConfigs.map((cfg, i) => (
+                    <div key={i} style={{ borderRadius: 10, background: "rgba(0,0,0,0.2)", border: "1px solid rgba(255,213,79,0.08)", overflow: "hidden" }}>
+                      <div style={{ padding: "10px 14px", display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid rgba(255,255,255,0.04)" }}>
+                        <div>
+                          <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 12, fontWeight: 600, color: "#FFD54F" }}>{cfg.filename}</span>
+                          <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.3)", marginTop: 2 }}>{cfg.description}</div>
+                        </div>
+                        <CopyButton text={cfg.content} color="#FFD54F" />
+                      </div>
+                      <pre style={{
+                        padding: 12, margin: 0,
+                        fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.5)",
+                        whiteSpace: "pre-wrap", wordBreak: "break-word", lineHeight: 1.6,
+                        maxHeight: 200, overflow: "auto",
+                      }}>{cfg.content}</pre>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.2)", padding: 12 }}>
+                  No starter configs generated yet. Deepen the Workspace layer in your blueprint to generate config files.
+                </div>
+              )}
+              {config?.skillLevel === "guided" && (
+                <div style={{ marginTop: 10, padding: "10px 12px", borderRadius: 8, background: "rgba(232,197,71,0.04)", border: "1px solid rgba(232,197,71,0.1)" }}>
+                  <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "#E8C547", letterSpacing: 2, marginBottom: 4 }}>HOW TO USE THESE</div>
+                  <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.4)", lineHeight: 1.7 }}>
+                    These are professional configuration files for your project. If the init prompt already created them, review and adjust. If not, create each file in your project root and paste the content.
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* ── Step 2: Set Up AI Tool ── */}
+        <div style={{
+          marginBottom: 0, borderRadius: 12, overflow: "hidden",
+          background: setupChecks.aiTool ? "rgba(126,232,162,0.03)" : "rgba(206,147,216,0.03)",
+          border: `1px solid ${setupChecks.aiTool ? "rgba(126,232,162,0.12)" : expandedSetup === "aiTool" ? "rgba(206,147,216,0.2)" : "rgba(255,255,255,0.06)"}`,
+          transition: "all 0.2s",
+        }}>
+          <div
+            onClick={() => setExpandedSetup(expandedSetup === "aiTool" ? null : "aiTool")}
+            style={{ padding: "14px 16px", cursor: "pointer", display: "flex", alignItems: "center", gap: 12 }}
+          >
+            <button
+              onClick={e => { e.stopPropagation(); setSetupChecks(p => ({ ...p, aiTool: !p.aiTool })); }}
+              style={{
+                width: 22, height: 22, borderRadius: 6, cursor: "pointer", flexShrink: 0,
+                background: setupChecks.aiTool ? "#CE93D8" : "rgba(255,255,255,0.04)",
+                border: `1.5px solid ${setupChecks.aiTool ? "#CE93D8" : "rgba(255,255,255,0.15)"}`,
+                display: "flex", alignItems: "center", justifyContent: "center",
+                color: setupChecks.aiTool ? "#0A0A0F" : "transparent", fontSize: 12, fontWeight: 700,
+              }}>
+              {setupChecks.aiTool ? "✓" : ""}
+            </button>
+            <div style={{ flex: 1 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.2)" }}>STEP 2</span>
+                <span style={{ fontFamily: "Syne,sans-serif", fontSize: 14, fontWeight: 700, color: setupChecks.aiTool ? "rgba(255,255,255,0.4)" : "#CE93D8" }}>
+                  Set Up {config?.aiToolName || "AI Tool"}
+                </span>
+              </div>
+              <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.3)", marginTop: 2 }}>
+                Configure {config?.aiToolName || "your AI tool"} for optimal results on this project
+              </div>
+            </div>
+            <span style={{ fontSize: 12, color: "rgba(255,255,255,0.2)", transform: expandedSetup === "aiTool" ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.2s" }}>▾</span>
+          </div>
+          {expandedSetup === "aiTool" && (
+            <div style={{ padding: "0 16px 16px" }}>
+              {setupSteps.length > 0 && (
+                <div style={{ marginBottom: 12 }}>
+                  <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "#CE93D8", letterSpacing: 2, marginBottom: 8 }}>SETUP STEPS</div>
+                  {setupSteps.map((step, i) => (
+                    <div key={i} style={{ display: "flex", gap: 10, marginBottom: 6, alignItems: "flex-start" }}>
+                      <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "#CE93D8", flexShrink: 0, marginTop: 1 }}>{i + 1}.</span>
+                      <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.5)", lineHeight: 1.6 }}>{step}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {toolConfig?.featuresYouShouldUse?.length > 0 && (
+                <div style={{ marginBottom: 12 }}>
+                  <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "#CE93D8", letterSpacing: 2, marginBottom: 8 }}>KEY FEATURES TO ENABLE</div>
+                  {toolConfig.featuresYouShouldUse.map((feat, i) => (
+                    <div key={i} style={{ padding: "8px 12px", marginBottom: 4, borderRadius: 8, background: "rgba(0,0,0,0.2)", border: "1px solid rgba(206,147,216,0.08)" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 2 }}>
+                        <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 11, fontWeight: 600, color: "rgba(255,255,255,0.6)" }}>{feat.feature}</span>
+                        <span style={{ padding: "1px 6px", borderRadius: 4, fontFamily: "JetBrains Mono,monospace", fontSize: 7, letterSpacing: 1, background: feat.impact === "high" ? "rgba(126,232,162,0.1)" : "rgba(232,197,71,0.1)", border: `1px solid ${feat.impact === "high" ? "rgba(126,232,162,0.2)" : "rgba(232,197,71,0.2)"}`, color: feat.impact === "high" ? "#7EE8A2" : "#E8C547" }}>
+                          {feat.impact?.toUpperCase()}
+                        </span>
+                      </div>
+                      <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.3)", lineHeight: 1.5 }}>{feat.reason}</div>
+                      {feat.howTo && <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(206,147,216,0.6)", marginTop: 3 }}>→ {feat.howTo}</div>}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {toolConfig?.dontDelegate?.length > 0 && (
+                <div style={{ padding: "10px 12px", borderRadius: 8, background: "rgba(255,80,80,0.04)", border: "1px solid rgba(255,80,80,0.1)" }}>
+                  <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "#FF5A5A", letterSpacing: 2, marginBottom: 6 }}>WRITE THESE YOURSELF — DON'T DELEGATE TO AI</div>
+                  {toolConfig.dontDelegate.map((item, i) => (
+                    <div key={i} style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,200,200,0.6)", lineHeight: 1.6, display: "flex", gap: 6 }}>
+                      <span style={{ color: "rgba(255,80,80,0.4)" }}>×</span> {item}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {!toolConfig && (
+                <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.2)", padding: 12 }}>
+                  No AI tool configuration generated yet. Deepen the AI Workflow layer in your blueprint to generate tool-specific setup.
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Divider between setup and coding */}
+      <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "8px 0 20px" }}>
+        <div style={{ flex: 1, height: 1, background: "rgba(255,255,255,0.06)" }} />
+        <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.15)", letterSpacing: 3 }}>CODING STEPS</span>
+        <div style={{ flex: 1, height: 1, background: "rgba(255,255,255,0.06)" }} />
       </div>
 
       {/* Progress Bar */}
