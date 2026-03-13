@@ -58,7 +58,7 @@ Format:
   "projectSummary": "2-sentence sharp summary of what this project is really doing and its core challenge",
   "coreRisk": "The single biggest risk you see in this project right now — one punchy sentence",
   "maturityScore": <number 0-100 representing how production-ready this project concept is based on the description>,
-  "recommendedPath": ["ordered array of layer IDs to tackle first based on this project's priorities — e.g. for a fintech app, security and data come before scale"],
+  "recommendedPath": ["ALL 11 layer IDs in recommended order. MUST include every single layer ID: intent, architecture, data, documentation, tooling, ai_workflow, build, testing, security, deployment, scale. Respect the natural phase progression (Plan layers first, then Build, then Ship) but you may reorder WITHIN phases based on project priorities. For example, for a fintech app you might move security earlier within Ship, but Plan layers should still generally come before Build layers."],
   "layers": {
     "intent": {
       "questions": [{"text": "question text", "hint": "what this is really asking and why it matters", "example": "realistic example answer using their project context"}, "...5 question objects for INPUT layers"],

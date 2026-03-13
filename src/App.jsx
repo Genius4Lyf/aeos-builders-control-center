@@ -30,6 +30,7 @@ export default function App() {
   const [checked, setChecked] = useState(() => loadSession()?.checked || {});
   const [notes, setNotes] = useState(() => loadSession()?.notes || {});
   const [answers, setAnswers] = useState(() => loadSession()?.answers || {});
+  const [disciplineMode, setDisciplineMode] = useState(() => loadSession()?.disciplineMode || false);
   const [_ProjectsVer, setProjectsVer] = useState(0);
 
   // Detect shared blueprint from URL on mount
@@ -60,9 +61,9 @@ export default function App() {
   // Persist session
   useEffect(() => {
     if (blueprint) {
-      saveSession({ projectId, project, blueprint, config, modelId, checked, notes, answers });
+      saveSession({ projectId, project, blueprint, config, modelId, checked, notes, answers, disciplineMode });
     }
-  }, [projectId, project, blueprint, config, modelId, checked, notes, answers]);
+  }, [projectId, project, blueprint, config, modelId, checked, notes, answers, disciplineMode]);
 
   async function handleSubmit(name, desc, selectedModelId, key, cfg) {
     setProject({ name, desc });
@@ -183,10 +184,11 @@ export default function App() {
         checked,
         notes,
         answers,
+        disciplineMode,
         updatedAt: Date.now(),
       });
     }
-  }, [checked, notes, answers]);
+  }, [checked, notes, answers, disciplineMode]);
 
   function handleLoadProject(p) {
     setProjectId(p.id);
@@ -197,6 +199,7 @@ export default function App() {
     setChecked(p.checked || {});
     setNotes(p.notes || {});
     setAnswers(p.answers || {});
+    setDisciplineMode(p.disciplineMode || false);
     const envKey = import.meta.env[`VITE_${(p.modelId || "gemini").toUpperCase()}_API_KEY`];
     setApiKey(envKey || localStorage.getItem(`aeos_key_${p.modelId || "gemini"}`) || "");
     setError(null);
@@ -404,6 +407,8 @@ export default function App() {
             answers={answers}
             onAnswer={(key, v) => setAnswers(p => ({ ...p, [key]: v }))}
             onDeepenLayer={handleDeepenLayer}
+            disciplineMode={disciplineMode}
+            onToggleDiscipline={() => setDisciplineMode(d => !d)}
           />
         )}
       </div>

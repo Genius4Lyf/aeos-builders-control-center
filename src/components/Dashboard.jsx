@@ -9,7 +9,7 @@ import BirdEyeView from "./BirdEyeView";
 import CompareView from "./CompareView";
 import TutorialOverlay from "./TutorialOverlay";
 
-export default function Dashboard({ name, blueprint, config, onReset, checked, onToggle, notes, onNote, answers, onAnswer, onDeepenLayer, modelId, apiKey }) {
+export default function Dashboard({ name, blueprint, config, onReset, checked, onToggle, notes, onNote, answers, onAnswer, onDeepenLayer, modelId, apiKey, disciplineMode, onToggleDiscipline }) {
   const [activeView, setActiveView] = useState("layers"); // layers | errorlab
   const [activeLayer, setActiveLayer] = useState(() => {
     return blueprint.recommendedPath?.[0] || "intent";
@@ -20,11 +20,17 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
   const [shareCopied, setShareCopied] = useState(false);
   const [showTutorial, setShowTutorial] = useState(() => shouldShowTutorial());
 
-  // Guided mode path: use recommendedPath or fall back to all layer IDs
-  const guidedPath = (blueprint.recommendedPath?.length > 0
-    ? blueprint.recommendedPath
-    : LAYERS.map(l => l.id)
-  ).filter(lid => !!blueprint.layers?.[lid]);
+  // Guided mode path: use recommendedPath, then append any missing layers to ensure all 11 are shown
+  const guidedPath = (() => {
+    const base = blueprint.recommendedPath?.length > 0
+      ? [...blueprint.recommendedPath]
+      : LAYERS.map(l => l.id);
+    // Append any layers the AI missed in recommendedPath
+    for (const l of LAYERS) {
+      if (!base.includes(l.id)) base.push(l.id);
+    }
+    return base.filter(lid => !!blueprint.layers?.[lid]);
+  })();
   const guidedStep = guidedPath.indexOf(activeLayer);
   const guidedCurrent = guidedStep >= 0 ? guidedStep : 0;
 
@@ -75,6 +81,77 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
     if (score >= 40) return "#E8C547";
     if (score > 0) return "#FFB347";
     return "rgba(255,255,255,0.1)";
+  }
+
+  // ─── Discipline Mode: Layer Completion & Locking ──────────────────
+  function isLayerComplete(lid) {
+    const d = blueprint.layers?.[lid];
+    if (!d) return false;
+    const layerDef = LAYERS.find(l => l.id === lid);
+
+    // 1. For input layers, all questions must be answered
+    if (layerDef?.questionMode === "input") {
+      const totalQ = d.questions?.length || 0;
+      const answeredQ = d.questions?.filter((_, i) => answers[`${lid}-q${i}`]?.trim()).length || 0;
+      if (totalQ > 0 && answeredQ < totalQ) return false;
+    }
+
+    // 2. All critical/think-first build steps must be checked
+    const steps = d.buildSteps || d.checklist || [];
+    for (let i = 0; i < steps.length; i++) {
+      const step = steps[i];
+      const isCritical = step.difficulty === "think-first" || step.priority === "critical" || step.priority === "important";
+      if (isCritical && !checked[`${lid}-${i}`]) return false;
+    }
+
+    // 3. Minimum: at least 1 task checked if there are any tasks
+    if (steps.length > 0) {
+      const anyDone = steps.some((_, i) => checked[`${lid}-${i}`]);
+      if (!anyDone) return false;
+    }
+
+    return true;
+  }
+
+  function isLayerLocked(lid, orderedPath) {
+    if (!disciplineMode) return false;
+    const idx = orderedPath.indexOf(lid);
+    if (idx <= 0) return false; // first layer always unlocked
+    // Check ALL previous layers are complete
+    for (let i = 0; i < idx; i++) {
+      if (!isLayerComplete(orderedPath[i])) return true;
+    }
+    return false;
+  }
+
+  // Get completion requirements for display
+  function getUnlockRequirements(lid) {
+    const d = blueprint.layers?.[lid];
+    if (!d) return [];
+    const layerDef = LAYERS.find(l => l.id === lid);
+    const reqs = [];
+
+    if (layerDef?.questionMode === "input") {
+      const totalQ = d.questions?.length || 0;
+      const answeredQ = d.questions?.filter((_, i) => answers[`${lid}-q${i}`]?.trim()).length || 0;
+      if (totalQ > 0 && answeredQ < totalQ) reqs.push(`Answer all questions (${answeredQ}/${totalQ})`);
+    }
+
+    const steps = d.buildSteps || d.checklist || [];
+    const criticalSteps = steps.filter(s => s.difficulty === "think-first" || s.priority === "critical" || s.priority === "important");
+    const criticalDone = criticalSteps.filter((_, i) => {
+      const origIdx = steps.indexOf(criticalSteps[i]);
+      return checked[`${lid}-${origIdx}`];
+    }).length;
+    if (criticalSteps.length > 0 && criticalDone < criticalSteps.length) {
+      reqs.push(`Complete important tasks (${criticalDone}/${criticalSteps.length})`);
+    }
+
+    if (steps.length > 0 && !steps.some((_, i) => checked[`${lid}-${i}`])) {
+      reqs.push("Check off at least 1 task");
+    }
+
+    return reqs;
   }
 
   const totalT = LAYERS.reduce((s, l) => { const d = blueprint.layers?.[l.id]; return s + (d?.buildSteps?.length || d?.checklist?.length || 0); }, 0);
@@ -282,6 +359,9 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
           <button data-tour="mode-toggle" onClick={() => setGuidedMode(!guidedMode)} style={{ padding: "7px 14px", background: guidedMode ? "rgba(126,232,162,0.1)" : "rgba(255,255,255,0.05)", border: `1px solid ${guidedMode ? "rgba(126,232,162,0.3)" : "rgba(255,255,255,0.08)"}`, borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: guidedMode ? "#7EE8A2" : "rgba(255,255,255,0.4)", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
             {guidedMode ? "GUIDED" : "ALL"}
           </button>
+          <button onClick={onToggleDiscipline} style={{ padding: "7px 14px", background: disciplineMode ? "rgba(255,138,101,0.12)" : "rgba(255,255,255,0.05)", border: `1px solid ${disciplineMode ? "rgba(255,138,101,0.35)" : "rgba(255,255,255,0.08)"}`, borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: disciplineMode ? "#FF8A65" : "rgba(255,255,255,0.4)", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
+            {disciplineMode ? "🔒 DISCIPLINE" : "🔓 FREE"}
+          </button>
           <button onClick={() => setActiveView(activeView === "birdseye" ? "layers" : "birdseye")} style={{ padding: "7px 14px", background: activeView === "birdseye" ? "rgba(79,196,207,0.1)" : "rgba(255,255,255,0.05)", border: `1px solid ${activeView === "birdseye" ? "rgba(79,196,207,0.3)" : "rgba(255,255,255,0.08)"}`, borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: activeView === "birdseye" ? "#4FC4CF" : "rgba(255,255,255,0.4)", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
             MAP
           </button>
@@ -313,20 +393,26 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                 const isCurrent = i === guidedCurrent;
                 const isPast = i < guidedCurrent;
                 const hColor = getHealthColor(health.score);
+                const locked = isLayerLocked(lid, guidedPath);
                 return (
                   <div key={lid} style={{ display: "flex", alignItems: "center" }}>
                     <button
-                      onClick={() => setActiveLayer(lid)}
+                      onClick={() => { if (!locked) setActiveLayer(lid); }}
+                      title={locked ? `Complete previous layer to unlock` : l.full}
                       style={{
                         display: "flex", alignItems: "center", gap: 6, padding: "6px 12px",
                         background: isCurrent ? `rgba(${rgb(l.color)},0.15)` : "transparent",
-                        border: `1px solid ${isCurrent ? l.color : health.score >= 75 ? `rgba(${rgb(hColor)},0.3)` : "rgba(255,255,255,0.06)"}`,
-                        borderRadius: 8, cursor: "pointer", transition: "all 0.2s",
+                        border: `1px solid ${locked ? "rgba(255,255,255,0.04)" : isCurrent ? l.color : health.score >= 75 ? `rgba(${rgb(hColor)},0.3)` : "rgba(255,255,255,0.06)"}`,
+                        borderRadius: 8, cursor: locked ? "not-allowed" : "pointer", transition: "all 0.2s",
+                        opacity: locked ? 0.3 : 1,
                       }}
                     >
-                      <div style={{ width: 6, height: 6, borderRadius: "50%", background: isCurrent ? l.color : health.score > 0 ? hColor : "rgba(255,255,255,0.1)", boxShadow: isCurrent ? `0 0 8px ${l.color}` : "none", transition: "all 0.3s" }} />
-                      <span style={{ fontFamily: "Syne,sans-serif", fontSize: 11, fontWeight: 700, color: isCurrent ? l.color : isPast ? "rgba(255,255,255,0.5)" : "rgba(255,255,255,0.25)", transition: "color 0.2s" }}>{l.name}</span>
-                      {health.score >= 75 && <span style={{ fontSize: 8, color: "#7EE8A2" }}>✓</span>}
+                      {locked
+                        ? <span style={{ fontSize: 8, color: "rgba(255,255,255,0.2)" }}>🔒</span>
+                        : <div style={{ width: 6, height: 6, borderRadius: "50%", background: isCurrent ? l.color : health.score > 0 ? hColor : "rgba(255,255,255,0.1)", boxShadow: isCurrent ? `0 0 8px ${l.color}` : "none", transition: "all 0.3s" }} />
+                      }
+                      <span style={{ fontFamily: "Syne,sans-serif", fontSize: 11, fontWeight: 700, color: locked ? "rgba(255,255,255,0.15)" : isCurrent ? l.color : isPast ? "rgba(255,255,255,0.5)" : "rgba(255,255,255,0.25)", transition: "color 0.2s" }}>{l.name}</span>
+                      {!locked && health.score >= 75 && <span style={{ fontSize: 8, color: "#7EE8A2" }}>✓</span>}
                     </button>
                     {i < guidedPath.length - 1 && (
                       <span style={{ color: "rgba(255,255,255,0.1)", fontSize: 10, margin: "0 2px" }}>→</span>
@@ -412,39 +498,61 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                 )}
                 {layer && <LayerPanel layer={layer} data={data} checked={checked} onToggle={onToggle} notes={notes} onNote={onNote} answers={answers} onAnswer={onAnswer} onDeepenLayer={onDeepenLayer} projectName={name} aiToolName={config?.aiToolName} onNavigateLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }} guidedMode={guidedMode} />}
 
-                {/* Prev/Next Navigation */}
-                <div data-tour="guided-nav" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 20, gap: 12 }}>
-                  <button
-                    onClick={() => { if (guidedCurrent > 0) setActiveLayer(guidedPath[guidedCurrent - 1]); }}
-                    disabled={guidedCurrent <= 0}
-                    style={{
-                      padding: "12px 20px", borderRadius: 10, cursor: guidedCurrent > 0 ? "pointer" : "not-allowed",
-                      background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)",
-                      fontFamily: "JetBrains Mono,monospace", fontSize: 11, letterSpacing: 2,
-                      color: guidedCurrent > 0 ? "rgba(255,255,255,0.5)" : "rgba(255,255,255,0.15)",
-                      transition: "all 0.2s",
-                    }}
-                  >
-                    ← PREV
-                  </button>
+                {/* Discipline Mode: unlock requirements banner */}
+                {disciplineMode && activeLayer && !isLayerComplete(activeLayer) && (() => {
+                  const reqs = getUnlockRequirements(activeLayer);
+                  return reqs.length > 0 ? (
+                    <div style={{ marginTop: 16, padding: "12px 16px", background: "rgba(255,138,101,0.06)", border: "1px solid rgba(255,138,101,0.15)", borderRadius: 10 }}>
+                      <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "#FF8A65", letterSpacing: 2, marginBottom: 8 }}>🔒 COMPLETE TO UNLOCK NEXT LAYER</div>
+                      {reqs.map((r, i) => (
+                        <div key={i} style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.45)", lineHeight: 1.6, display: "flex", gap: 8 }}>
+                          <span style={{ color: "rgba(255,138,101,0.5)" }}>→</span> {r}
+                        </div>
+                      ))}
+                    </div>
+                  ) : null;
+                })()}
 
-                  <button
-                    onClick={() => { if (guidedCurrent < guidedPath.length - 1) setActiveLayer(guidedPath[guidedCurrent + 1]); }}
-                    disabled={guidedCurrent >= guidedPath.length - 1}
-                    style={{
-                      padding: "12px 20px", borderRadius: 10,
-                      cursor: guidedCurrent < guidedPath.length - 1 ? "pointer" : "not-allowed",
-                      background: guidedCurrent < guidedPath.length - 1 ? `linear-gradient(135deg,${layer?.color || "#E8C547"},rgba(${rgb(layer?.color || "#E8C547")},0.6))` : "rgba(255,255,255,0.04)",
-                      border: guidedCurrent < guidedPath.length - 1 ? "none" : "1px solid rgba(255,255,255,0.08)",
-                      fontFamily: "JetBrains Mono,monospace", fontSize: 11, fontWeight: 700, letterSpacing: 2,
-                      color: guidedCurrent < guidedPath.length - 1 ? "#0A0A0F" : "rgba(255,255,255,0.15)",
-                      transition: "all 0.3s",
-                      boxShadow: guidedCurrent < guidedPath.length - 1 ? `0 0 15px rgba(${rgb(layer?.color || "#E8C547")},0.2)` : "none",
-                    }}
-                  >
-                    {guidedCurrent >= guidedPath.length - 1 ? "COMPLETE" : "NEXT →"}
-                  </button>
-                </div>
+                {/* Prev/Next Navigation */}
+                {(() => {
+                  const nextLocked = guidedCurrent < guidedPath.length - 1 && isLayerLocked(guidedPath[guidedCurrent + 1], guidedPath);
+                  const atEnd = guidedCurrent >= guidedPath.length - 1;
+                  const canGoNext = !atEnd && !nextLocked;
+                  return (
+                    <div data-tour="guided-nav" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 20, gap: 12 }}>
+                      <button
+                        onClick={() => { if (guidedCurrent > 0) setActiveLayer(guidedPath[guidedCurrent - 1]); }}
+                        disabled={guidedCurrent <= 0}
+                        style={{
+                          padding: "12px 20px", borderRadius: 10, cursor: guidedCurrent > 0 ? "pointer" : "not-allowed",
+                          background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)",
+                          fontFamily: "JetBrains Mono,monospace", fontSize: 11, letterSpacing: 2,
+                          color: guidedCurrent > 0 ? "rgba(255,255,255,0.5)" : "rgba(255,255,255,0.15)",
+                          transition: "all 0.2s",
+                        }}
+                      >
+                        ← PREV
+                      </button>
+
+                      <button
+                        onClick={() => { if (canGoNext) setActiveLayer(guidedPath[guidedCurrent + 1]); }}
+                        disabled={atEnd || nextLocked}
+                        style={{
+                          padding: "12px 20px", borderRadius: 10,
+                          cursor: canGoNext ? "pointer" : "not-allowed",
+                          background: nextLocked ? "rgba(255,138,101,0.08)" : canGoNext ? `linear-gradient(135deg,${layer?.color || "#E8C547"},rgba(${rgb(layer?.color || "#E8C547")},0.6))` : "rgba(255,255,255,0.04)",
+                          border: nextLocked ? "1px solid rgba(255,138,101,0.2)" : canGoNext ? "none" : "1px solid rgba(255,255,255,0.08)",
+                          fontFamily: "JetBrains Mono,monospace", fontSize: 11, fontWeight: 700, letterSpacing: 2,
+                          color: nextLocked ? "rgba(255,138,101,0.5)" : canGoNext ? "#0A0A0F" : "rgba(255,255,255,0.15)",
+                          transition: "all 0.3s",
+                          boxShadow: canGoNext ? `0 0 15px rgba(${rgb(layer?.color || "#E8C547")},0.2)` : "none",
+                        }}
+                      >
+                        {atEnd ? "COMPLETE" : nextLocked ? "🔒 LOCKED" : "NEXT →"}
+                      </button>
+                    </div>
+                  );
+                })()}
               </>
             )}
 
@@ -588,23 +696,29 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                     const isA = activeLayer === l.id && activeView === "layers";
                     const hasData = !!blueprint.layers?.[l.id];
                     const hColor = getHealthColor(health.score);
+                    const sidebarOrder = LAYERS.map(x => x.id);
+                    const locked = isLayerLocked(l.id, sidebarOrder);
                     return (
                       <button key={l.id}
-                        onClick={() => { setActiveLayer(l.id); setActiveView("layers"); setSidebarOpen(false); }}
+                        onClick={() => { if (!locked) { setActiveLayer(l.id); setActiveView("layers"); setSidebarOpen(false); } }}
+                        title={locked ? "Complete previous layer to unlock" : l.full}
                         style={{
                           margin: "0 6px", padding: "10px 12px", width: "calc(100% - 12px)", textAlign: "left",
                           background: isA ? `rgba(${rgb(l.color)},0.12)` : "transparent",
-                          border: `1px solid ${isA ? `rgba(${rgb(l.color)},0.3)` : "transparent"}`,
-                          borderRadius: 10, cursor: "pointer", display: "flex", alignItems: "center", gap: 8,
-                          transition: "all 0.2s", opacity: hasData ? 1 : 0.4,
+                          border: `1px solid ${locked ? "transparent" : isA ? `rgba(${rgb(l.color)},0.3)` : "transparent"}`,
+                          borderRadius: 10, cursor: locked ? "not-allowed" : "pointer", display: "flex", alignItems: "center", gap: 8,
+                          transition: "all 0.2s", opacity: locked ? 0.3 : hasData ? 1 : 0.4,
                         }}
-                        onMouseEnter={e => { if (!isA) e.currentTarget.style.background = "rgba(255,255,255,0.04)" }}
-                        onMouseLeave={e => { if (!isA) e.currentTarget.style.background = "transparent" }}
+                        onMouseEnter={e => { if (!isA && !locked) e.currentTarget.style.background = "rgba(255,255,255,0.04)" }}
+                        onMouseLeave={e => { if (!isA && !locked) e.currentTarget.style.background = "transparent" }}
                       >
-                        {/* Health dot */}
-                        <div style={{ width: 8, height: 8, borderRadius: "50%", flexShrink: 0, background: health.score > 0 ? hColor : "rgba(255,255,255,0.06)", boxShadow: health.score >= 75 ? `0 0 6px ${hColor}` : "none", transition: "all 0.4s" }} />
+                        {/* Health dot or lock */}
+                        {locked
+                          ? <span style={{ fontSize: 9, flexShrink: 0, width: 8, textAlign: "center", color: "rgba(255,255,255,0.15)" }}>🔒</span>
+                          : <div style={{ width: 8, height: 8, borderRadius: "50%", flexShrink: 0, background: health.score > 0 ? hColor : "rgba(255,255,255,0.06)", boxShadow: health.score >= 75 ? `0 0 6px ${hColor}` : "none", transition: "all 0.4s" }} />
+                        }
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontFamily: "Syne,sans-serif", fontSize: 12, fontWeight: 700, color: isA ? l.color : "rgba(255,255,255,0.6)" }}>{l.name}</div>
+                          <div style={{ fontFamily: "Syne,sans-serif", fontSize: 12, fontWeight: 700, color: locked ? "rgba(255,255,255,0.25)" : isA ? l.color : "rgba(255,255,255,0.6)" }}>{l.name}</div>
                           {/* Signal icons */}
                           <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 2 }}>
                             <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.2)" }}>{l.num}</span>
