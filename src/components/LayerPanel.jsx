@@ -58,6 +58,17 @@ export default function LayerPanel({ layer, data, checked, onToggle, notes, onNo
   const [verifyingStep, setVerifyingStep] = useState(null); // step index being verified
   const [expandedStep, setExpandedStep] = useState(null); // which step is expanded in full mode
   const [expandedLearnQ, setExpandedLearnQ] = useState(null); // which learn Q is expanded
+  const [prevLayerId, setPrevLayerId] = useState(layer.id);
+
+  // Reset tab when switching layers
+  if (layer.id !== prevLayerId) {
+    setPrevLayerId(layer.id);
+    setTab(isEducateLayer ? "learn" : "questions");
+    setViewMode("current");
+    setVerifyingStep(null);
+    setExpandedStep(null);
+    setExpandedLearnQ(null);
+  }
 
   const hasOriginal = !!data._original;
   const viewData = (viewMode === "original" && hasOriginal) ? { ...data, ...data._original } : data;
@@ -178,9 +189,10 @@ export default function LayerPanel({ layer, data, checked, onToggle, notes, onNo
                 : "Understand the WHY behind each task before you build. Click any question to expand."}
             </div>
             {(viewData.questions || []).map((item, i) => {
-              // Support both new Q&A format and legacy string format
+              // Support Q&A format {q,a,tip}, input format {text,hint,example}, and plain strings
               const isQA = typeof item === "object" && item.q;
-              const question = isQA ? item.q : String(item);
+              const isRichInput = typeof item === "object" && item.text;
+              const question = isQA ? item.q : isRichInput ? item.text : (typeof item === "string" ? item : JSON.stringify(item));
               const answer = isQA ? item.a : null;
               const tip = isQA ? item.tip : null;
               const isOpen = expandedLearnQ === i;
@@ -280,9 +292,10 @@ export default function LayerPanel({ layer, data, checked, onToggle, notes, onNo
             {(viewData.questions || []).map((q, i) => {
               const aKey = `${layer.id}-q${i}`;
               const hasAnswer = !!answers[aKey]?.trim();
-              // Support new {text, hint, example} format and legacy plain strings
+              // Support {text, hint, example} (input), {q, a, tip} (educate), and plain strings
               const isRich = typeof q === "object" && q.text;
-              const qText = isRich ? q.text : String(q);
+              const isQA = typeof q === "object" && q.q;
+              const qText = isRich ? q.text : isQA ? q.q : (typeof q === "string" ? q : JSON.stringify(q));
               const hint = isRich ? q.hint : null;
               const example = isRich ? q.example : null;
               const showHint = answers[`${layer.id}-hint${i}`] === "open";
