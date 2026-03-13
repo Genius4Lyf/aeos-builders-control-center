@@ -1,10 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { LAYERS, PHASES, LAYER_CONNECTIONS } from "../constants";
 import { rgb, exportMarkdown, downloadFile, getShareUrl, shouldShowTutorial, resetTutorial } from "../utils";
-import { ProgressRing } from "./ui";
 import LayerPanel from "./LayerPanel";
-import ErrorLab from "./ErrorLab";
-import PromptBuilder from "./PromptBuilder";
 import BirdEyeView from "./BirdEyeView";
 import CompareView from "./CompareView";
 import ResearchView from "./ResearchView";
@@ -512,48 +509,73 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
         </div>
       </div>
 
-      {/* ─── Section Switcher: Research | Blueprint ─── */}
+      {/* ─── Section Switcher: Research | Blueprint | Diagrams | Code ─── */}
       <div style={{
         display: "flex", alignItems: "center", gap: 0, padding: "0 24px",
         borderBottom: "1px solid rgba(255,255,255,0.06)", background: "rgba(10,10,15,0.6)",
-        flexShrink: 0,
+        flexShrink: 0, overflowX: "auto",
       }}>
-        <button onClick={() => setSection("research")}
-          style={{
-            padding: "12px 20px", cursor: "pointer", position: "relative",
-            background: "transparent", border: "none",
-            fontFamily: "Syne,sans-serif", fontSize: 13, fontWeight: 700, letterSpacing: 1,
-            color: section === "research" ? "#14B8A6" : "rgba(255,255,255,0.3)",
-            transition: "color 0.2s",
-          }}>
-          MY RESEARCH
-          {section === "research" && <div style={{ position: "absolute", bottom: 0, left: 12, right: 12, height: 2, background: "#14B8A6", borderRadius: "2px 2px 0 0" }} />}
-        </button>
-        <button onClick={() => setSection("blueprint")}
-          style={{
-            padding: "12px 20px", cursor: "pointer", position: "relative",
-            background: "transparent", border: "none",
-            fontFamily: "Syne,sans-serif", fontSize: 13, fontWeight: 700, letterSpacing: 1,
-            color: section === "blueprint" ? "#E8C547" : "rgba(255,255,255,0.3)",
-            transition: "color 0.2s",
-          }}>
-          BLUEPRINT
-          {section === "blueprint" && <div style={{ position: "absolute", bottom: 0, left: 12, right: 12, height: 2, background: "#E8C547", borderRadius: "2px 2px 0 0" }} />}
-        </button>
+        {[
+          { id: "research", label: "MY RESEARCH", color: "#14B8A6" },
+          { id: "blueprint", label: "BLUEPRINT", color: "#E8C547" },
+          { id: "diagrams", label: "DIAGRAMS", color: "#4FC4CF" },
+          { id: "code", label: "CODE", color: "#7EE8A2", locked: !isCodeUnlocked },
+        ].map(tab => (
+          <button key={tab.id}
+            onClick={() => { if (!tab.locked) setSection(tab.id); }}
+            title={tab.locked ? `Complete all planning questions first (${inputQuestionsRemaining} remaining)` : ""}
+            style={{
+              padding: "12px 20px", cursor: tab.locked ? "not-allowed" : "pointer", position: "relative",
+              background: "transparent", border: "none", flexShrink: 0,
+              fontFamily: "Syne,sans-serif", fontSize: 13, fontWeight: 700, letterSpacing: 1,
+              color: section === tab.id ? tab.color : tab.locked ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.3)",
+              opacity: tab.locked ? 0.6 : 1,
+              transition: "color 0.2s",
+            }}>
+            {tab.locked ? "🔒 " : ""}{tab.label}
+            {section === tab.id && <div style={{ position: "absolute", bottom: 0, left: 12, right: 12, height: 2, background: tab.color, borderRadius: "2px 2px 0 0" }} />}
+          </button>
+        ))}
         {section === "research" && !blueprint?.research && (
-          <span style={{ marginLeft: 12, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.15)" }}>
+          <span style={{ marginLeft: 12, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.15)", flexShrink: 0 }}>
             Research data will appear after your next blueprint generation
           </span>
         )}
       </div>
 
-      {/* ─── Research Section ─── */}
+      {/* ─── Top-Level Sections ─── */}
       {section === "research" ? (
         <div style={{ flex: 1, overflowY: "auto", padding: "24px 28px", maxWidth: 960, margin: "0 auto", width: "100%" }}>
           <ResearchView
             blueprint={blueprint}
             skillLevel={config?.skillLevel}
             onNavigateLayer={lid => { setActiveLayer(lid); setSection("blueprint"); setActiveView("layers"); }}
+          />
+        </div>
+      ) : section === "diagrams" ? (
+        <div style={{ flex: 1, overflowY: "auto", padding: "24px 28px", maxWidth: 960, margin: "0 auto", width: "100%" }}>
+          <DiagramsView
+            blueprint={blueprint}
+            skillLevel={config?.skillLevel}
+            onNavigateLayer={lid => { setActiveLayer(lid); setSection("blueprint"); setActiveView("layers"); }}
+          />
+        </div>
+      ) : section === "code" ? (
+        <div style={{ flex: 1, overflowY: "auto", padding: "24px 28px", maxWidth: 960, margin: "0 auto", width: "100%" }}>
+          <CodeWorkspace
+            blueprint={blueprint}
+            config={config}
+            name={name}
+            checked={checked}
+            onToggle={onToggle}
+            modelId={modelId}
+            apiKey={apiKey}
+            answers={answers}
+            onNavigateLayer={lid => { setActiveLayer(lid); setSection("blueprint"); setActiveView("layers"); }}
+            onAddFeature={onAddFeature}
+            addingFeature={addingFeature}
+            onRefreshSteps={onRefreshSteps}
+            refreshingSteps={refreshingSteps}
           />
         </div>
       ) : guidedMode ? (
@@ -624,66 +646,18 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
             </div>
           )}
 
-          {/* View Switcher Bar (always visible) */}
+          {/* Current Layer Indicator */}
           <div style={{ padding: "8px 24px", borderBottom: "1px solid rgba(255,255,255,0.04)", display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-            <button onClick={() => { setActiveView("layers"); }}
-              style={{
-                padding: "6px 14px", borderRadius: 7, cursor: "pointer",
-                background: activeView === "layers" ? `rgba(${rgb(layer?.color || "#E8C547")},0.1)` : "rgba(255,255,255,0.03)",
-                border: `1px solid ${activeView === "layers" ? `rgba(${rgb(layer?.color || "#E8C547")},0.25)` : "rgba(255,255,255,0.06)"}`,
-                fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
-                color: activeView === "layers" ? (layer?.color || "#E8C547") : "rgba(255,255,255,0.3)",
-                display: "flex", alignItems: "center", gap: 5, transition: "all 0.2s",
-              }}>
+            <div style={{
+              padding: "6px 14px", borderRadius: 7,
+              background: `rgba(${rgb(layer?.color || "#E8C547")},0.1)`,
+              border: `1px solid rgba(${rgb(layer?.color || "#E8C547")},0.25)`,
+              fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
+              color: layer?.color || "#E8C547",
+              display: "flex", alignItems: "center", gap: 5,
+            }}>
               <span style={{ fontSize: 10 }}>{layer?.icon || "◎"}</span> {layer?.name?.toUpperCase() || "LAYER"}
-            </button>
-            <button
-              onClick={() => { if (isCodeUnlocked) setActiveView(activeView === "code" ? "layers" : "code"); }}
-              title={isCodeUnlocked ? "Open the coding workspace" : `Complete all planning questions first (${inputQuestionsRemaining} remaining)`}
-              style={{
-                padding: "6px 14px", borderRadius: 7, cursor: isCodeUnlocked ? "pointer" : "not-allowed",
-                background: activeView === "code" ? "rgba(126,232,162,0.1)" : "rgba(255,255,255,0.03)",
-                border: `1px solid ${activeView === "code" ? "rgba(126,232,162,0.25)" : "rgba(255,255,255,0.06)"}`,
-                fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
-                color: activeView === "code" ? "#7EE8A2" : isCodeUnlocked ? "rgba(255,255,255,0.3)" : "rgba(255,255,255,0.15)",
-                display: "flex", alignItems: "center", gap: 5, transition: "all 0.2s",
-                opacity: isCodeUnlocked ? 1 : 0.5,
-              }}>
-              <span style={{ fontSize: 10 }}>{isCodeUnlocked ? "◈" : "🔒"}</span> CODE
-            </button>
-            <button onClick={() => setActiveView(activeView === "promptbuilder" ? "layers" : "promptbuilder")}
-              style={{
-                padding: "6px 14px", borderRadius: 7, cursor: "pointer",
-                background: activeView === "promptbuilder" ? "rgba(206,147,216,0.1)" : "rgba(255,255,255,0.03)",
-                border: `1px solid ${activeView === "promptbuilder" ? "rgba(206,147,216,0.25)" : "rgba(255,255,255,0.06)"}`,
-                fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
-                color: activeView === "promptbuilder" ? "#CE93D8" : "rgba(255,255,255,0.3)",
-                display: "flex", alignItems: "center", gap: 5, transition: "all 0.2s",
-              }}>
-              <span style={{ fontSize: 10 }}>✦</span> PROMPTS
-            </button>
-            <button onClick={() => setActiveView(activeView === "diagrams" ? "layers" : "diagrams")}
-              style={{
-                padding: "6px 14px", borderRadius: 7, cursor: "pointer",
-                background: activeView === "diagrams" ? "rgba(79,196,207,0.1)" : "rgba(255,255,255,0.03)",
-                border: `1px solid ${activeView === "diagrams" ? "rgba(79,196,207,0.25)" : "rgba(255,255,255,0.06)"}`,
-                fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
-                color: activeView === "diagrams" ? "#4FC4CF" : "rgba(255,255,255,0.3)",
-                display: "flex", alignItems: "center", gap: 5, transition: "all 0.2s",
-              }}>
-              <span style={{ fontSize: 10 }}>⬡</span> DIAGRAMS
-            </button>
-            <button onClick={() => setActiveView(activeView === "errorlab" ? "layers" : "errorlab")}
-              style={{
-                padding: "6px 14px", borderRadius: 7, cursor: "pointer",
-                background: activeView === "errorlab" ? "rgba(255,138,101,0.1)" : "rgba(255,255,255,0.03)",
-                border: `1px solid ${activeView === "errorlab" ? "rgba(255,138,101,0.25)" : "rgba(255,255,255,0.06)"}`,
-                fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
-                color: activeView === "errorlab" ? "#FF8A65" : "rgba(255,255,255,0.3)",
-                display: "flex", alignItems: "center", gap: 5, transition: "all 0.2s",
-              }}>
-              <span style={{ fontSize: 10 }}>💥</span> ERRORS
-            </button>
+            </div>
           </div>
 
           {/* Guided Content */}
@@ -757,33 +731,6 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
               </>
             )}
 
-            {activeView === "promptbuilder" && (
-              <PromptBuilder
-                projectName={name}
-                projectDesc={blueprint?.projectSummary || ""}
-                techStack={config?.techStack}
-                skillLevel={config?.skillLevel}
-                aiTool={config?.aiToolName}
-                ide={config?.ideName}
-                modelId={modelId}
-                apiKey={apiKey}
-                blueprint={blueprint}
-                answers={answers}
-                onNavigateLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
-              />
-            )}
-
-            {activeView === "errorlab" && (
-              <ErrorLab
-                projectName={name}
-                techStack={config?.techStack}
-                skillLevel={config?.skillLevel}
-                modelId={modelId}
-                apiKey={apiKey}
-                onNavigateLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
-              />
-            )}
-
             {activeView === "birdseye" && (
               <BirdEyeView
                 blueprint={blueprint}
@@ -799,33 +746,6 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                 getLayerHealth={getLayerHealth}
                 getHealthColor={getHealthColor}
                 onSelectLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
-              />
-            )}
-
-
-            {activeView === "diagrams" && (
-              <DiagramsView
-                blueprint={blueprint}
-                skillLevel={config?.skillLevel}
-                onNavigateLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
-              />
-            )}
-
-            {activeView === "code" && (
-              <CodeWorkspace
-                blueprint={blueprint}
-                config={config}
-                name={name}
-                checked={checked}
-                onToggle={onToggle}
-                modelId={modelId}
-                apiKey={apiKey}
-                answers={answers}
-                onNavigateLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
-                onAddFeature={onAddFeature}
-                addingFeature={addingFeature}
-                onRefreshSteps={onRefreshSteps}
-                refreshingSteps={refreshingSteps}
               />
             )}
           </div>
@@ -889,28 +809,22 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
             )}
 
             {/* View Switcher */}
-            <div data-tour="view-switcher" style={{ margin: "0 10px 8px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>
+            <div data-tour="view-switcher" style={{ margin: "0 10px 8px", display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 4 }}>
               {[
                 { id: "layers", label: "LAYERS", color: "#E8C547" },
-                { id: "code", label: "CODE", color: "#7EE8A2", locked: !isCodeUnlocked },
-                { id: "diagrams", label: "DIAGRAMS", color: "#4FC4CF" },
                 { id: "birdseye", label: "MAP", color: "#4FC4CF" },
                 { id: "compare", label: "COMPARE", color: "#B39DDB" },
-                { id: "promptbuilder", label: "PROMPTS", color: "#CE93D8" },
-                { id: "errorlab", label: "ERRORS", color: "#FF8A65" },
               ].map(v => (
                 <button key={v.id}
-                  onClick={() => { if (!v.locked) setActiveView(v.id); }}
-                  title={v.locked ? `Complete planning questions first (${inputQuestionsRemaining} remaining)` : ""}
+                  onClick={() => setActiveView(v.id)}
                   style={{
-                    padding: "8px", borderRadius: 6, cursor: v.locked ? "not-allowed" : "pointer",
+                    padding: "8px", borderRadius: 6, cursor: "pointer",
                     background: activeView === v.id ? `rgba(${rgb(v.color)},0.1)` : "rgba(255,255,255,0.03)",
                     border: `1px solid ${activeView === v.id ? `rgba(${rgb(v.color)},0.3)` : "rgba(255,255,255,0.06)"}`,
                     fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
-                    color: activeView === v.id ? v.color : v.locked ? "rgba(255,255,255,0.15)" : "rgba(255,255,255,0.3)",
-                    opacity: v.locked ? 0.5 : 1,
+                    color: activeView === v.id ? v.color : "rgba(255,255,255,0.3)",
                   }}>
-                  {v.locked ? "🔒 " : ""}{v.label}
+                  {v.label}
                 </button>
               ))}
             </div>
@@ -1007,60 +921,6 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                 getLayerHealth={getLayerHealth}
                 getHealthColor={getHealthColor}
                 onSelectLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
-              />
-            )}
-
-
-            {activeView === "diagrams" && (
-              <DiagramsView
-                blueprint={blueprint}
-                skillLevel={config?.skillLevel}
-                onNavigateLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
-              />
-            )}
-
-            {activeView === "code" && (
-              <CodeWorkspace
-                blueprint={blueprint}
-                config={config}
-                name={name}
-                checked={checked}
-                onToggle={onToggle}
-                modelId={modelId}
-                apiKey={apiKey}
-                answers={answers}
-                onNavigateLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
-                onAddFeature={onAddFeature}
-                addingFeature={addingFeature}
-                onRefreshSteps={onRefreshSteps}
-                refreshingSteps={refreshingSteps}
-              />
-            )}
-
-            {activeView === "promptbuilder" && (
-              <PromptBuilder
-                projectName={name}
-                projectDesc={blueprint?.projectSummary || ""}
-                techStack={config?.techStack}
-                skillLevel={config?.skillLevel}
-                aiTool={config?.aiToolName}
-                ide={config?.ideName}
-                modelId={modelId}
-                apiKey={apiKey}
-                blueprint={blueprint}
-                answers={answers}
-                onNavigateLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
-              />
-            )}
-
-            {activeView === "errorlab" && (
-              <ErrorLab
-                projectName={name}
-                techStack={config?.techStack}
-                skillLevel={config?.skillLevel}
-                modelId={modelId}
-                apiKey={apiKey}
-                onNavigateLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
               />
             )}
           </div>
