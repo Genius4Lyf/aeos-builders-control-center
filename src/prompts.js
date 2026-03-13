@@ -438,7 +438,8 @@ Format:
       "why": "2-3 sentences explaining why"
     }
   },
-  "stackSynergy": "1-2 sentences on how these technologies work well TOGETHER as a unified stack for this project",
+  "stackSynergy": "1-2 sentences on how the PRIMARY recommended technologies work well TOGETHER as a unified stack for this project",
+  "altSynergy": "1-2 sentences on how the stack would work if ALL alternatives were swapped in instead — describe how the alternative set works together",
   "alternatives": {
     "frontend": {
       "pick": "a DIFFERENT option from the list (not the same as the primary recommendation)",

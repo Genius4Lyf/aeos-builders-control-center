@@ -253,7 +253,7 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${openaiKey}` },
         body: JSON.stringify({
-          model: "gpt-4o", max_tokens: 2048,
+          model: "gpt-4o", max_tokens: 2048, temperature: 0, seed: 42,
           response_format: { type: "json_object" },
           messages: [
             { role: "system", content: systemPrompt },
@@ -903,12 +903,31 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
                   })}
                 </div>
 
-                {/* Stack synergy */}
-                {stackResult.stackSynergy && (
-                  <div style={{ padding: "10px 14px", background: "rgba(126,232,162,0.06)", border: "1px solid rgba(126,232,162,0.15)", borderRadius: 10, marginBottom: 16, fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.5)", lineHeight: 1.6 }}>
-                    <span style={{ color: "#7EE8A2", marginRight: 8, fontSize: 8, letterSpacing: 2 }}>SYNERGY</span>{stackResult.stackSynergy}
-                  </div>
-                )}
+                {/* Stack synergy — swaps between primary and alt synergy */}
+                {(() => {
+                  const swapCount = Object.values(swappedAlts).filter(Boolean).length;
+                  const totalCats = 4;
+                  const synergy = swapCount === 0
+                    ? stackResult.stackSynergy
+                    : swapCount === totalCats
+                      ? (stackResult.altSynergy || stackResult.stackSynergy)
+                      : (swapCount >= totalCats / 2
+                          ? (stackResult.altSynergy || stackResult.stackSynergy)
+                          : stackResult.stackSynergy);
+                  const isPartialSwap = swapCount > 0 && swapCount < totalCats;
+                  if (!synergy) return null;
+                  return (
+                    <div style={{ padding: "10px 14px", background: "rgba(126,232,162,0.06)", border: "1px solid rgba(126,232,162,0.15)", borderRadius: 10, marginBottom: 16, fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.5)", lineHeight: 1.6 }}>
+                      <span style={{ color: "#7EE8A2", marginRight: 8, fontSize: 8, letterSpacing: 2 }}>SYNERGY</span>
+                      {synergy}
+                      {isPartialSwap && (
+                        <div style={{ marginTop: 6, fontSize: 9, color: "rgba(255,179,71,0.5)", fontStyle: "italic" }}>
+                          Note: You've customized {swapCount} of {totalCats} categories — synergy is based on the {swapCount >= totalCats / 2 ? "alternative" : "recommended"} stack.
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Action buttons */}
                 <div style={{ display: "flex", gap: 10 }}>
