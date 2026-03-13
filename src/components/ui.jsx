@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { rgb } from "../utils";
+import { BrandIcon } from "./icons";
 
 // ─── Copy Button ───────────────────────────────────────────────────
 
@@ -56,7 +57,7 @@ export function PillSelector({ options, selected, onToggle, color = "#E8C547", m
               transition: "all 0.2s", display: "flex", alignItems: "center", gap: 8,
             }}
           >
-            {opt.icon && <span style={{ fontSize: 14, color: isActive ? (opt.color || color) : "rgba(255,255,255,0.3)" }}>{opt.icon}</span>}
+            <BrandIcon id={opt.id} size={16} color={isActive ? (opt.color || color) : "rgba(255,255,255,0.3)"} />
             <span>{opt.name}</span>
           </button>
         );

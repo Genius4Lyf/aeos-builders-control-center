@@ -2,6 +2,17 @@ import { useState, useRef, useEffect } from "react";
 import { MODELS, AI_TOOLS, IDES, TECH_STACKS, SKILL_LEVELS, PROJECT_STAGES, TEAM_SIZES, EXAMPLES, LAYERS, PLATFORMS } from "../constants";
 import { rgb } from "../utils";
 import { buildStackRecommendPrompt } from "../prompts";
+import { BrandIcon } from "./icons";
+
+// Look up tech stack ID from name (for BrandIcon in AI recommendations)
+function findStackId(cat, name) {
+  if (!name) return null;
+  const opts = TECH_STACKS[cat]?.options;
+  if (!opts) return null;
+  const n = name.toLowerCase();
+  const match = opts.find(o => o.name.toLowerCase() === n || o.id === n);
+  return match?.id || null;
+}
 
 function formatTimeAgo(ts) {
   const diff = Date.now() - ts;
@@ -73,7 +84,10 @@ function StackDropdown({ label, value, options, onChange }) {
         color: value ? "#E8C547" : "rgba(255,255,255,0.3)",
         transition: "all 0.2s", position: "relative",
       }}>
-        {selected?.name || "Select..."}
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+          {selected && <BrandIcon id={selected.id} size={14} color="#E8C547" />}
+          {selected?.name || "Select..."}
+        </span>
         <span style={{ position: "absolute", right: 8, top: "50%", transform: `translateY(-50%) rotate(${open ? "180deg" : "0"})`, fontSize: 8, color: "rgba(255,255,255,0.2)", transition: "transform 0.2s" }}>▼</span>
       </button>
       {open && (
@@ -106,7 +120,10 @@ function StackDropdown({ label, value, options, onChange }) {
               }}
                 onMouseEnter={e => { if (!isSelected) e.currentTarget.style.background = "rgba(255,255,255,0.05)"; }}
                 onMouseLeave={e => { if (!isSelected) e.currentTarget.style.background = "transparent"; }}>
-                <span>{opt.name}</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <BrandIcon id={opt.id} size={14} color={isSelected ? "#E8C547" : "rgba(255,255,255,0.4)"} />
+                  {opt.name}
+                </span>
                 {isSelected && <span style={{ fontSize: 9, color: "#E8C547" }}>✓</span>}
               </button>
             );
@@ -579,7 +596,7 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
                           setIde(nv);
                           if (!nv || !t.builtInAI) { if (aiTool === "none") setAiTool(""); }
                         }}>
-                        {t.icon} {t.name}
+                        <BrandIcon id={t.id} size={14} color={ide === t.id ? t.color : "rgba(255,255,255,0.4)"} /> {t.name}
                         {t.builtInAI && <span style={{ marginLeft: 3, fontSize: 7, opacity: 0.7 }}>AI</span>}
                       </Pill>
                     ))}
@@ -592,7 +609,7 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
                     {AI_TOOLS.filter(t => !ideHasBuiltInAI ? t.id !== "none" : true).map(t => (
                       <Pill key={t.id} selected={aiTool === t.id} color={t.color}
                         onClick={() => setAiTool(aiTool === t.id ? "" : t.id)}>
-                        {t.icon} {t.name}
+                        <BrandIcon id={t.id} size={14} color={aiTool === t.id ? t.color : "rgba(255,255,255,0.4)"} /> {t.name}
                       </Pill>
                     ))}
                   </div>
@@ -609,7 +626,7 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
                 <div style={{ display: "flex", gap: 5, flexShrink: 0 }}>
                   {MODELS.map(m => (
                     <Pill key={m.id} selected={model === m.id} color={m.color} onClick={() => selectModel(m.id)}>
-                      {m.icon} {m.name}
+                      <BrandIcon id={m.id} size={14} color={model === m.id ? m.color : "rgba(255,255,255,0.4)"} /> {m.name}
                     </Pill>
                   ))}
                 </div>
@@ -673,7 +690,7 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
                 <ReviewCard label="EXPERIENCE" value={SKILL_LEVELS.find(s => s.id === skillLevel)?.name} sub={SKILL_LEVELS.find(s => s.id === skillLevel)?.tag} color="#E8C547" icon={SKILL_LEVELS.find(s => s.id === skillLevel)?.icon} />
                 <ReviewCard label="STAGE" value={PROJECT_STAGES.find(s => s.id === projectStage)?.name} sub={PROJECT_STAGES.find(s => s.id === projectStage)?.desc} color="#7EE8A2" />
                 <ReviewCard label="TEAM" value={TEAM_SIZES.find(s => s.id === teamSize)?.name} color="#4FC4CF" />
-                <ReviewCard label="EDITOR" value={selectedIdeObj?.name || "—"} sub={ideHasBuiltInAI ? "Built-in AI" : null} color={selectedIdeObj?.color || "#9E9E9E"} />
+                <ReviewCard label="EDITOR" value={selectedIdeObj?.name || "—"} sub={ideHasBuiltInAI ? "Built-in AI" : null} color={selectedIdeObj?.color || "#9E9E9E"} iconNode={selectedIdeObj ? <BrandIcon id={selectedIdeObj.id} size={16} color={selectedIdeObj.color} /> : null} />
               </div>
 
               {/* Tech stack + AI row */}
@@ -681,9 +698,15 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
                 <Card style={{ padding: "12px 16px" }}>
                   <SectionLabel>TECH STACK</SectionLabel>
                   <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
-                    {[techStack.frontend, techStack.backend, techStack.database, techStack.hosting].filter(Boolean).map((t, i) => (
-                      <span key={i} style={{ padding: "3px 8px", background: "rgba(232,197,71,0.08)", border: "1px solid rgba(232,197,71,0.18)", borderRadius: 4, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "#E8C547" }}>{t}</span>
-                    ))}
+                    {["frontend", "backend", "database", "hosting"].filter(cat => techStack[cat]).map(cat => {
+                      const stackId = findStackId(cat, techStack[cat]);
+                      return (
+                        <span key={cat} style={{ padding: "3px 8px", background: "rgba(232,197,71,0.08)", border: "1px solid rgba(232,197,71,0.18)", borderRadius: 4, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "#E8C547", display: "inline-flex", alignItems: "center", gap: 4 }}>
+                          <BrandIcon id={stackId} size={12} color="#E8C547" />
+                          {techStack[cat]}
+                        </span>
+                      );
+                    })}
                     {!techStack.frontend && !techStack.backend && !techStack.database && !techStack.hosting && (
                       <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.15)" }}>Not specified</span>
                     )}
@@ -774,7 +797,7 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
                       opacity: p.available ? 1 : 0.35,
                     }}
                   >
-                    <div style={{ fontSize: 20, marginBottom: 4 }}>{p.icon}</div>
+                    <div style={{ marginBottom: 4 }}><BrandIcon id={p.id} size={24} color={stackPlatform === p.id && p.available ? "#7EE8A2" : "rgba(255,255,255,0.5)"} /></div>
                     <div style={{ fontFamily: "Syne,sans-serif", fontSize: 12, fontWeight: 700, color: stackPlatform === p.id && p.available ? "#7EE8A2" : "rgba(255,255,255,0.5)" }}>{p.name}</div>
                     {!p.available && <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 7, color: "rgba(255,255,255,0.2)", letterSpacing: 1, marginTop: 2 }}>COMING SOON</div>}
                   </button>
@@ -839,7 +862,10 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
                             <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.2)", letterSpacing: 2 }}>
                               {cat.toUpperCase()} {isSwapped ? "· ALTERNATIVE" : "· RECOMMENDED"}
                             </span>
-                            <span style={{ fontFamily: "Syne,sans-serif", fontSize: 15, fontWeight: 700, color }}>{active.pick}</span>
+                            <span style={{ fontFamily: "Syne,sans-serif", fontSize: 15, fontWeight: 700, color, display: "inline-flex", alignItems: "center", gap: 6 }}>
+                              <BrandIcon id={findStackId(cat, active.pick)} size={18} color={color} />
+                              {active.pick}
+                            </span>
                           </div>
                           <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.5)", lineHeight: 1.7 }}>{active.why}</div>
                         </div>
@@ -850,7 +876,10 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
                                 <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 7, color: "rgba(255,179,71,0.6)", letterSpacing: 2 }}>{isSwapped ? "ORIGINAL" : "ALTERNATIVE"}</span>
-                                <span style={{ fontFamily: "Syne,sans-serif", fontSize: 12, fontWeight: 700, color: "rgba(255,255,255,0.5)" }}>{other.pick}</span>
+                                <span style={{ fontFamily: "Syne,sans-serif", fontSize: 12, fontWeight: 700, color: "rgba(255,255,255,0.5)", display: "inline-flex", alignItems: "center", gap: 5 }}>
+                                  <BrandIcon id={findStackId(cat, other.pick)} size={14} color="rgba(255,255,255,0.4)" />
+                                  {other.pick}
+                                </span>
                               </div>
                               <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.3)", lineHeight: 1.6 }}>{other.why}</div>
                             </div>
@@ -919,10 +948,10 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
 
 // ─── Review Card for Step 3 ─────────────────────────────────────
 
-function ReviewCard({ label, value, sub, color, icon }) {
+function ReviewCard({ label, value, sub, color, icon, iconNode }) {
   return (
     <Card style={{ textAlign: "center", padding: "14px 12px" }}>
-      {icon && <div style={{ fontSize: 18, marginBottom: 4 }}>{icon}</div>}
+      {iconNode ? <div style={{ marginBottom: 4, display: "flex", justifyContent: "center" }}>{iconNode}</div> : icon ? <div style={{ fontSize: 18, marginBottom: 4 }}>{icon}</div> : null}
       <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 7, color: "rgba(255,255,255,0.18)", letterSpacing: 2, marginBottom: 4 }}>{label}</div>
       <div style={{ fontFamily: "Syne,sans-serif", fontSize: 14, fontWeight: 700, color: color || "#fff" }}>{value}</div>
       {sub && <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.2)", marginTop: 3 }}>{sub}</div>}

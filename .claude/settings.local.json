@@ -2,7 +2,8 @@
   "permissions": {
     "allow": [
       "Bash(npm run:*)",
-      "Bash(npm install:*)"
+      "Bash(npm install:*)",
+      "Bash(cd \"C:\\\\Users\\\\user\\\\.gemini\\\\antigravity\\\\scratch\\\\aeos-app\" && grep -n \"IDES.map\\\\|AI_TOOLS.map\\\\|MODELS.map\\\\|PLATFORMS.map\\\\|SKILL_LEVELS.map\" src/components/*.jsx)"
     ]
   }
 }

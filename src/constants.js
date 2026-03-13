@@ -90,33 +90,33 @@ export const LAYER_CONNECTIONS = {
 // ─── AI Models (for blueprint generation) ──────────────────────────
 
 export const MODELS = [
-  { id: "gemini", name: "Gemini", full: "Google Gemini", icon: "✦", color: "#4285F4", accent: "#34A853" },
-  { id: "openai", name: "OpenAI", full: "OpenAI GPT", icon: "◈", color: "#10A37F", accent: "#1A7F64" },
-  { id: "claude", name: "Claude", full: "Anthropic Claude", icon: "◎", color: "#D4A574", accent: "#C4956A" },
+  { id: "gemini", name: "Gemini", full: "Google Gemini", color: "#4285F4", accent: "#34A853" },
+  { id: "openai", name: "OpenAI", full: "OpenAI GPT", color: "#10A37F", accent: "#1A7F64" },
+  { id: "claude", name: "Claude", full: "Anthropic Claude", color: "#D4A574", accent: "#C4956A" },
 ];
 
 // ─── IDEs / Code Editors ─────────────────────────────────────────
 
 export const IDES = [
-  { id: "vscode", name: "VS Code", icon: "⊞", color: "#007ACC", desc: "Microsoft's free code editor" },
-  { id: "cursor", name: "Cursor", icon: "⊡", color: "#7C3AED", desc: "AI-first editor (fork of VS Code)", builtInAI: true },
-  { id: "windsurf", name: "Windsurf", icon: "◇", color: "#06B6D4", desc: "Codeium's AI IDE", builtInAI: true },
-  { id: "antigravity", name: "Antigravity", icon: "✦", color: "#4285F4", desc: "Gemini-powered AI IDE", builtInAI: true },
-  { id: "webstorm", name: "WebStorm", icon: "◈", color: "#07C3F2", desc: "JetBrains IDE for web dev" },
-  { id: "zed", name: "Zed", icon: "△", color: "#14B8A6", desc: "Fast, collaborative editor" },
-  { id: "neovim", name: "Neovim", icon: "▤", color: "#57A143", desc: "Terminal-based power editor" },
-  { id: "other_ide", name: "Other", icon: "○", color: "#9E9E9E", desc: "Another code editor" },
+  { id: "vscode", name: "VS Code", color: "#007ACC", desc: "Microsoft's free code editor" },
+  { id: "cursor", name: "Cursor", color: "#7C3AED", desc: "AI-first editor (fork of VS Code)", builtInAI: true },
+  { id: "windsurf", name: "Windsurf", color: "#06B6D4", desc: "Codeium's AI IDE", builtInAI: true },
+  { id: "antigravity", name: "Antigravity", color: "#4285F4", desc: "Gemini-powered AI IDE", builtInAI: true },
+  { id: "webstorm", name: "WebStorm", color: "#07C3F2", desc: "JetBrains IDE for web dev" },
+  { id: "zed", name: "Zed", color: "#14B8A6", desc: "Fast, collaborative editor" },
+  { id: "neovim", name: "Neovim", color: "#57A143", desc: "Terminal-based power editor" },
+  { id: "other_ide", name: "Other", color: "#9E9E9E", desc: "Another code editor" },
 ];
 
 // ─── AI Coding Tools (standalone tools that work WITH your editor) ─
 
 export const AI_TOOLS = [
-  { id: "claude_code", name: "Claude Code", icon: "◎", color: "#D4A574", desc: "Terminal-based AI pair programmer" },
-  { id: "copilot", name: "Copilot", icon: "⬡", color: "#6E7681", desc: "GitHub AI code assistant" },
-  { id: "codex", name: "Codex", icon: "◈", color: "#10A37F", desc: "OpenAI's async coding agent" },
-  { id: "aider", name: "Aider", icon: "△", color: "#14B8A6", desc: "Terminal AI pair programming" },
-  { id: "none", name: "None", icon: "○", color: "#9E9E9E", desc: "Just using my editor's built-in AI" },
-  { id: "other", name: "Other", icon: "○", color: "#9E9E9E", desc: "Another AI coding tool" },
+  { id: "claude_code", name: "Claude Code", color: "#D4A574", desc: "Terminal-based AI pair programmer" },
+  { id: "copilot", name: "Copilot", color: "#6E7681", desc: "GitHub AI code assistant" },
+  { id: "codex", name: "Codex", color: "#10A37F", desc: "OpenAI's async coding agent" },
+  { id: "aider", name: "Aider", color: "#14B8A6", desc: "Terminal AI pair programming" },
+  { id: "none", name: "None", color: "#9E9E9E", desc: "Just using my editor's built-in AI" },
+  { id: "other", name: "Other", color: "#9E9E9E", desc: "Another AI coding tool" },
 ];
 
 // ─── Tech Stack Options ────────────────────────────────────────────
@@ -192,9 +192,9 @@ export const TECH_STACKS = {
 // ─── Platforms (for AI Stack Recommender) ─────────────────────────
 
 export const PLATFORMS = [
-  { id: "web", name: "Web", icon: "🌐", available: true },
-  { id: "android", name: "Android", icon: "📱", available: false },
-  { id: "ios", name: "iOS", icon: "🍎", available: false },
+  { id: "web", name: "Web", available: true },
+  { id: "android", name: "Android", available: false },
+  { id: "ios", name: "iOS", available: false },
 ];
 
 // ─── Skill Levels ──────────────────────────────────────────────────
