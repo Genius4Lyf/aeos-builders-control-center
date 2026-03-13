@@ -3,7 +3,9 @@
     "allow": [
       "Bash(npm run:*)",
       "Bash(npm install:*)",
-      "Bash(cd \"C:\\\\Users\\\\user\\\\.gemini\\\\antigravity\\\\scratch\\\\aeos-app\" && grep -n \"IDES.map\\\\|AI_TOOLS.map\\\\|MODELS.map\\\\|PLATFORMS.map\\\\|SKILL_LEVELS.map\" src/components/*.jsx)"
+      "Bash(cd \"C:\\\\Users\\\\user\\\\.gemini\\\\antigravity\\\\scratch\\\\aeos-app\" && grep -n \"IDES.map\\\\|AI_TOOLS.map\\\\|MODELS.map\\\\|PLATFORMS.map\\\\|SKILL_LEVELS.map\" src/components/*.jsx)",
+      "Bash(wc -l C:/Users/user/.gemini/antigravity/scratch/aeos-app/src/components/*.jsx 2>/dev/null | tail -1)",
+      "Bash(timeout 5 && cat C:\\\\Users\\\\user\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-user--gemini-antigravity-scratch-aeos-app\\\\839dbb3c-2801-479e-8705-6d7457dbe443\\\\tasks\\\\bn6pw8zgv.output 2>&1 | head -10)"
     ]
   }
 }

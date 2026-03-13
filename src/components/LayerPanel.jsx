@@ -51,6 +51,7 @@ const DIFFICULTY_LABELS = {
 
 export default function LayerPanel({ layer, data, checked, onToggle, notes, onNote, answers, onAnswer, onDeepenLayer, projectName, aiToolName, onNavigateLayer, guidedMode }) {
   const isEducateLayer = layer.questionMode === "educate";
+  const isInputLayer = layer.questionMode === "input";
   const [tab, setTab] = useState(isEducateLayer ? "learn" : "questions");
   const [deepening, setDeepening] = useState(false);
   const [deepenError, setDeepenError] = useState(null);
@@ -336,17 +337,62 @@ export default function LayerPanel({ layer, data, checked, onToggle, notes, onNo
                     </div>
                   )}
                   {viewMode === "current" && (
-                    <textarea
-                      value={answers[aKey] || ""}
-                      onChange={e => onAnswer(aKey, e.target.value)}
-                      placeholder={example ? `e.g., ${example}` : "Type your answer here..."}
-                      rows={2}
-                      style={{ width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.02)", border: `1px solid ${hasAnswer ? `rgba(${rgb(layer.color)},0.15)` : "rgba(255,255,255,0.04)"}`, borderTop: "none", borderRadius: "0 0 10px 10px", padding: "10px 16px 10px 38px", fontFamily: "JetBrains Mono,monospace", fontSize: 12, color: "rgba(255,255,255,0.7)", lineHeight: 1.6, resize: "vertical", outline: "none", caretColor: layer.color, transition: "border-color 0.2s" }}
-                    />
+                    <div style={{ position: "relative" }}>
+                      <textarea
+                        value={answers[aKey] || ""}
+                        onChange={e => onAnswer(aKey, e.target.value)}
+                        placeholder={example ? `e.g., ${example}` : "Type your answer here..."}
+                        rows={2}
+                        style={{ width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.02)", border: `1px solid ${hasAnswer ? `rgba(${rgb(layer.color)},0.15)` : "rgba(255,255,255,0.04)"}`, borderTop: "none", borderRadius: "0 0 10px 10px", padding: "10px 16px 10px 38px", fontFamily: "JetBrains Mono,monospace", fontSize: 12, color: "rgba(255,255,255,0.7)", lineHeight: 1.6, resize: "vertical", outline: "none", caretColor: layer.color, transition: "border-color 0.2s" }}
+                      />
+                      {example && !hasAnswer && (
+                        <button
+                          onClick={() => onAnswer(aKey, example)}
+                          title="Use the AI-suggested answer — you can edit it after"
+                          style={{
+                            position: "absolute", right: 8, bottom: 8,
+                            padding: "4px 10px", borderRadius: 6, cursor: "pointer",
+                            background: `rgba(${rgb(layer.color)},0.08)`, border: `1px solid rgba(${rgb(layer.color)},0.2)`,
+                            fontFamily: "JetBrains Mono,monospace", fontSize: 8, letterSpacing: 1,
+                            color: layer.color, transition: "all 0.2s",
+                          }}
+                        >
+                          USE SUGGESTION
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
               );
             })}
+            {viewMode === "current" && isInputLayer && (() => {
+              // Check if there are unanswered questions with examples
+              const unansweredWithExamples = (viewData.questions || []).filter((q, i) => {
+                const aKey = `${layer.id}-q${i}`;
+                return !answers[aKey]?.trim() && typeof q === "object" && q.example;
+              });
+              if (unansweredWithExamples.length === 0) return null;
+              return (
+                <button
+                  onClick={() => {
+                    (viewData.questions || []).forEach((q, i) => {
+                      const aKey = `${layer.id}-q${i}`;
+                      if (!answers[aKey]?.trim() && typeof q === "object" && q.example) {
+                        onAnswer(aKey, q.example);
+                      }
+                    });
+                  }}
+                  style={{
+                    marginTop: 8, marginBottom: 4, padding: "8px 14px", borderRadius: 8, cursor: "pointer", width: "100%",
+                    background: `rgba(${rgb(layer.color)},0.05)`, border: `1px dashed rgba(${rgb(layer.color)},0.2)`,
+                    fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: layer.color,
+                    display: "flex", alignItems: "center", justifyContent: "center", gap: 6, transition: "all 0.2s",
+                  }}
+                >
+                  <span style={{ fontSize: 12 }}>✦</span> USE ALL AI SUGGESTIONS ({unansweredWithExamples.length} remaining)
+                </button>
+              );
+            })()}
             {viewMode === "current" && data.questions?.length > 0 && (() => {
               const canDeepen = answeredQuestions > 0;
 

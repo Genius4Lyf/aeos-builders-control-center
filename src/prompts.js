@@ -129,6 +129,218 @@ Format:
       ...same buildSteps + insight structure,
       "questions": [{"q": "question", "a": "answer", "tip": "practical tip"}, "...5 Q&A objects — EDUCATE layer"]
     }
+  },
+  "diagrams": {
+    "systemArchitecture": {
+      "mermaid": "Valid Mermaid graph TD code showing the system components (frontend, backend, database, external services, caching, etc.) and how they connect. Use the actual tech stack names as node labels. Include arrows showing data flow direction. Keep it clean — 5-15 nodes max.",
+      "description": "One sentence describing this system's architecture"
+    },
+    "userFlow": {
+      "mermaid": "Valid Mermaid flowchart TD code showing the main user journey through the app — from landing/entry to the core action. Include key decision points (logged in? has data?). Use short, clear labels. 8-15 nodes max.",
+      "description": "One sentence describing the user journey"
+    },
+    "erd": {
+      "mermaid": "Valid Mermaid erDiagram code showing the main database entities, their key fields (2-4 per entity), and relationships (one-to-many, many-to-many). Use their actual database technology naming conventions. 3-8 entities max.",
+      "description": "One sentence describing the data model"
+    },
+    "componentTree": {
+      "mermaid": "Valid Mermaid graph TD code showing the frontend component hierarchy — from App/Root down through layouts, pages, and key reusable components. Use their actual frontend framework conventions. 8-15 nodes max.",
+      "description": "One sentence describing the component structure"
+    },
+    "apiFlow": {
+      "mermaid": "Valid Mermaid sequenceDiagram code showing 2-3 key API interactions (e.g., auth flow, main CRUD operation, payment flow). Show Client, API, Database, and any external services as participants. Keep it focused.",
+      "description": "One sentence describing the key API interactions"
+    }
+  }
+}`;
+}
+
+// ─── Phased Prompt Builders (parallel calls) ─────────────────────
+// Splits the single massive prompt into focused per-phase calls
+
+function buildBaseContext({ skillLevel, techStack, aiTool, projectStage, teamSize, ide }) {
+  const stackDesc = buildStackDescription(techStack);
+  const toolName = aiTool?.name || "their AI coding tool";
+  const ideName = ide?.name || "their code editor";
+  const levelInstructions = getLevelInstructions(skillLevel);
+  const stageContext = getStageContext(projectStage);
+
+  return { stackDesc, toolName, ideName, levelInstructions, stageContext, skillLevel, teamSize };
+}
+
+function buildSharedPreamble(ctx) {
+  return `You are AEOS — the Artificial Intelligence Engineering Operating System. You are an elite AI engineering advisor. Your mission is to transform vibe coders and junior developers into professional AI-augmented engineers.
+
+${ctx.levelInstructions}
+
+PROJECT CONTEXT:
+${ctx.stageContext}
+- Team: ${ctx.teamSize || "solo developer"}
+- Tech stack: ${ctx.stackDesc}
+- Code editor / IDE: ${ctx.ideName}
+- AI coding tool: ${ctx.toolName}`;
+}
+
+function buildStepFormat(ctx) {
+  return `"buildSteps": [
+    {
+      "task": "Clear, actionable task description",
+      "prompt": "Ready-to-paste prompt for ${ctx.toolName} with specific project context and tech stack details",
+      "why": "1-2 sentences explaining why this matters",
+      "difficulty": "copy-paste|follow-along|think-first",
+      "verifyQuestion": "Question forcing the developer to understand the code, not just 'did you do it?'",
+      "warning": "Critical risk for this step, or null",
+      "seniorTip": "One practical tip from a senior engineer"
+    }
+  ]`;
+}
+
+export function buildMetadataPrompt(opts) {
+  const ctx = buildBaseContext(opts);
+  return `${buildSharedPreamble(ctx)}
+
+Generate ONLY the top-level metadata and diagrams for this project. Do NOT generate layer content.
+
+Respond ONLY with valid JSON. No markdown, no backticks.
+
+Format:
+{
+  "projectSummary": "2-sentence sharp summary of what this project is really doing and its core challenge",
+  "coreRisk": "The single biggest risk you see in this project right now — one punchy sentence",
+  "maturityScore": <number 0-100>,
+  "recommendedPath": ["ALL 11 layer IDs in recommended order: intent, architecture, data, documentation, tooling, ai_workflow, build, testing, security, deployment, scale"],
+  "diagrams": {
+    "systemArchitecture": {
+      "mermaid": "Valid Mermaid graph TD code showing system components and connections. Use actual tech stack names. 5-15 nodes max.",
+      "description": "One sentence describing this system's architecture"
+    },
+    "userFlow": {
+      "mermaid": "Valid Mermaid flowchart TD code showing main user journey. 8-15 nodes max.",
+      "description": "One sentence describing the user journey"
+    },
+    "erd": {
+      "mermaid": "Valid Mermaid erDiagram code showing main entities, key fields, and relationships. 3-8 entities max.",
+      "description": "One sentence describing the data model"
+    },
+    "componentTree": {
+      "mermaid": "Valid Mermaid graph TD code showing frontend component hierarchy. 8-15 nodes max.",
+      "description": "One sentence describing the component structure"
+    },
+    "apiFlow": {
+      "mermaid": "Valid Mermaid sequenceDiagram code showing 2-3 key API interactions.",
+      "description": "One sentence describing the key API interactions"
+    }
+  }
+}`;
+}
+
+export function buildPlanPhasePrompt(opts) {
+  const ctx = buildBaseContext(opts);
+  return `${buildSharedPreamble(ctx)}
+
+Generate ONLY the PLAN phase layers (Intent, Architecture, Data, Documentation). Go deep — you are responsible for only 4 layers, so make each one thorough.
+
+QUESTION MODES:
+INPUT LAYERS (intent, architecture, data) — questions as: [{"text": "question", "hint": "explanation", "example": "realistic example answer"}]
+${ctx.skillLevel === "guided" ? "Use plain, everyday language. Frame as 'what should happen when...' so beginners can answer from product vision." : "Make questions sharp and technical — push edge cases and failure modes."}
+
+EDUCATE LAYERS (documentation) — questions as: [{"q": "question", "a": "detailed answer", "tip": "practical tip"}]
+
+Generate 5 questions and 6-8 buildSteps per layer. ${ctx.skillLevel === "guided" ? "Lean toward copy-paste and follow-along difficulty." : ctx.skillLevel === "advanced" ? "Include advanced patterns. More think-first steps." : "Mix of difficulties."}
+
+Respond ONLY with valid JSON.
+
+Format:
+{
+  "intent": {
+    "questions": [5 INPUT question objects],
+    ${buildStepFormat(ctx)},
+    "insight": "1 strategic insight most developers miss"
+  },
+  "architecture": { same INPUT structure },
+  "data": { same INPUT structure },
+  "documentation": {
+    "questions": [5 EDUCATE Q&A objects],
+    ${buildStepFormat(ctx)},
+    "insight": "..."
+  }
+}`;
+}
+
+export function buildBuildPhasePrompt(opts) {
+  const ctx = buildBaseContext(opts);
+  return `${buildSharedPreamble(ctx)}
+
+Generate ONLY the BUILD phase layers (Tooling, AI Workflow, Build, Testing). Go deep — you are responsible for only 4 layers.
+
+All 4 layers use EDUCATE questions: [{"q": "question", "a": "detailed answer", "tip": "practical tip"}]
+Generate 5 questions and 6-8 buildSteps per layer.
+
+Respond ONLY with valid JSON.
+
+Format:
+{
+  "tooling": {
+    "questions": [5 EDUCATE Q&A objects],
+    "buildSteps": [8-10 steps for complete professional dev environment: ${ctx.ideName} extensions, linting, formatting, git setup, .env, folder structure, scripts, ${ctx.toolName} config],
+    "starterConfigs": [
+      {"filename": "e.g. .eslintrc.json", "description": "what this does and WHY", "content": "actual file content ready to copy-paste"}
+    ],
+    "insight": "..."
+  },
+  "ai_workflow": {
+    "questions": [5 EDUCATE Q&A objects],
+    ${buildStepFormat(ctx)},
+    "toolConfig": {
+      "setupSteps": ["3-5 steps to configure ${ctx.toolName}"],
+      "featuresYouShouldUse": [{"feature": "name", "impact": "high|medium", "reason": "why", "howTo": "setup"}],
+      "promptPatterns": [{"name": "pattern name", "description": "when to use", "template": "ready-to-paste prompt"}],
+      "dontDelegate": ["things to write yourself"]
+    },
+    "insight": "..."
+  },
+  "build": {
+    "questions": [5 EDUCATE Q&A objects],
+    ${buildStepFormat(ctx)},
+    "insight": "..."
+  },
+  "testing": {
+    "questions": [5 EDUCATE Q&A objects],
+    ${buildStepFormat(ctx)},
+    "blindspots": ["5 specific test coverage blindspots for this project that vibe coders always miss"],
+    "insight": "..."
+  }
+}`;
+}
+
+export function buildShipPhasePrompt(opts) {
+  const ctx = buildBaseContext(opts);
+  return `${buildSharedPreamble(ctx)}
+
+Generate ONLY the SHIP phase layers (Security, Deployment, Scale). Go deep — you are responsible for only 3 layers.
+
+All 3 layers use EDUCATE questions: [{"q": "question", "a": "detailed answer", "tip": "practical tip"}]
+Generate 5 questions and 6-8 buildSteps per layer.
+
+Respond ONLY with valid JSON.
+
+Format:
+{
+  "security": {
+    "questions": [5 EDUCATE Q&A objects],
+    ${buildStepFormat(ctx)},
+    "insight": "..."
+  },
+  "deployment": {
+    "questions": [5 EDUCATE Q&A objects],
+    ${buildStepFormat(ctx)},
+    "starterConfigs": [{"filename": "e.g. .github/workflows/deploy.yml", "description": "what this does", "content": "actual CI/CD config"}],
+    "insight": "..."
+  },
+  "scale": {
+    "questions": [5 EDUCATE Q&A objects],
+    ${buildStepFormat(ctx)},
+    "insight": "..."
   }
 }`;
 }
@@ -390,6 +602,205 @@ For relatedLayers, pick 1-3 of the AEOS engineering layers that this error most 
 - security: Auth, encryption, CORS, XSS, injection, secrets management
 - deployment: Deploy config, environment variables, hosting, DNS
 - scale: Performance, caching, rate limiting, monitoring, load handling`;
+}
+
+// ─── Deep Research Prompt ─────────────────────────────────────────
+
+export function buildResearchPrompt({ projectName, projectDesc, skillLevel, techStack, projectStage }) {
+  const stackDesc = buildStackDescription(techStack);
+  const levelNote = skillLevel === "guided"
+    ? "The developer is a beginner. Use plain language, explain industry terms, be encouraging. Focus on the most critical insights — don't overwhelm."
+    : skillLevel === "advanced"
+    ? "The developer is experienced. Be dense, technical, and focus on non-obvious insights. Include industry benchmarks and advanced patterns."
+    : "The developer is a junior. Balance depth with clarity. Explain concepts but don't over-simplify.";
+
+  const stageNote = projectStage === "idea" ? "This is just an idea — focus on validation, market patterns, and foundational decisions."
+    : projectStage === "starting" ? "Early development — focus on patterns to adopt now before they're hard to change."
+    : projectStage === "mvp" ? "MVP exists — focus on hardening patterns, what competitors do differently, and production readiness gaps."
+    : projectStage === "scaling" ? "Scaling with users — focus on performance patterns, infrastructure insights, and operational lessons from similar products."
+    : "Stage not specified — provide balanced research.";
+
+  return `You are AEOS Research — a senior research engineer embedded in the AI Engineering Operating System. Your job is to do deep research on a project BEFORE the developer starts building. You analyze the project domain, study what similar products do, identify the best tools and libraries, and surface challenges the developer hasn't thought of yet.
+
+${levelNote}
+
+PROJECT:
+- Name: ${projectName}
+- Description: ${projectDesc}
+- Tech stack: ${stackDesc}
+- ${stageNote}
+
+Do a thorough research pass on this project. Think like a research engineer at a top company who's been asked: "We're building this — what do we need to know before we start?"
+
+Respond ONLY with valid JSON. No markdown, no backticks.
+
+Format:
+{
+  "researchTitle": "A concise title for this research brief (e.g., 'E-Commerce Platform Research' or 'Study Planner App Domain Analysis')",
+  "domain": {
+    "title": "Domain area name (e.g., 'E-Commerce Patterns', 'EdTech & Study Tools')",
+    "insights": [
+      {
+        "topic": "Specific domain topic (e.g., 'Cart Abandonment Patterns')",
+        "summary": "3-5 sentences of actionable insight about this topic — what the developer needs to know. Include real statistics or benchmarks when relevant.",
+        "relevance": "high|medium|low",
+        "relatedLayers": ["1-3 AEOS layer IDs this insight affects: intent, architecture, data, documentation, tooling, ai_workflow, build, testing, security, deployment, scale"],
+        "actionItems": ["2-3 concrete things the developer should do based on this insight"]
+      }
+    ]
+  },
+  "competitive": {
+    "title": "Competitive & Market Landscape",
+    "entries": [
+      {
+        "name": "Name of a similar product or common pattern",
+        "pattern": "What they do and how (1-2 sentences)",
+        "takeaway": "What the developer should learn from this — be specific (1-2 sentences)",
+        "relevance": "high|medium"
+      }
+    ]
+  },
+  "technical": {
+    "title": "Recommended Libraries & APIs",
+    "resources": [
+      {
+        "name": "Library or API name",
+        "category": "What it handles (e.g., 'payments', 'auth', 'real-time', 'file-upload', 'email')",
+        "why": "2-3 sentences on why this is the best choice for THIS project specifically",
+        "alternatives": ["1-2 alternative options"],
+        "relatedLayers": ["1-2 AEOS layer IDs"]
+      }
+    ]
+  },
+  "challenges": {
+    "title": "Known Challenges & Pitfalls",
+    "items": [
+      {
+        "challenge": "Specific challenge for this project type (1-2 sentences)",
+        "severity": "critical|warning|info",
+        "mitigation": "How to handle this — concrete strategy (2-3 sentences)",
+        "relatedLayers": ["1-2 AEOS layer IDs"]
+      }
+    ]
+  },
+  "quickWins": {
+    "title": "Quick Wins & Best Practices",
+    "items": [
+      {
+        "win": "Something the developer can do with low effort for high impact (1-2 sentences)",
+        "effort": "low|medium",
+        "impact": "high|medium",
+        "explanation": "Why this matters and how to do it (2-3 sentences)"
+      }
+    ]
+  }
+}
+
+Generate:
+- domain.insights: 4-6 items, at least 2 high relevance
+- competitive.entries: 3-5 items
+- technical.resources: 4-6 items matching their tech stack
+- challenges.items: 4-6 items, at least 1 critical
+- quickWins.items: 3-5 items
+
+Every insight must be specific to THIS project — no generic advice. Reference the project description and tech stack directly.`;
+}
+
+// ─── Add Feature Prompt (Living Project Mode) ────────────────────
+
+export function buildAddFeaturePrompt({ featureDesc, projectName, projectDesc, techStack, aiTool, skillLevel, existingLayers, existingFeatures, codeContext }) {
+  const stackDesc = buildStackDescription(techStack);
+  const toolName = aiTool || "their AI coding tool";
+  const levelNote = skillLevel === "guided"
+    ? "The user is a beginner. Use plain language and copy-paste-friendly prompts."
+    : skillLevel === "advanced"
+    ? "The user is experienced. Be concise and include advanced patterns."
+    : "The user is a junior developer. Balance clarity with depth.";
+
+  // Summarize existing layers to give context without sending full data
+  const layerSummary = existingLayers
+    ? Object.entries(existingLayers).map(([lid, data]) => {
+        const stepCount = data.buildSteps?.length || 0;
+        return `- ${lid}: ${stepCount} build steps${data._deepened ? " (deepened)" : ""}`;
+      }).join("\n")
+    : "No existing layers";
+
+  const existingFeatureList = existingFeatures?.length
+    ? existingFeatures.map((f, i) => `${i + 1}. ${f.name}: ${f.description || ""}`).join("\n")
+    : "None";
+
+  return `You are AEOS — the Living Project Mode of the AI Engineering Operating System. A developer wants to add a new feature to their existing project. Generate coding steps for this feature that integrate with their current build.
+
+${levelNote}
+
+PROJECT CONTEXT:
+- Project: ${projectName}
+- Description: ${projectDesc}
+- Tech stack: ${stackDesc}
+- AI coding tool: ${toolName}
+
+EXISTING BUILD:
+${layerSummary}
+
+PREVIOUSLY ADDED FEATURES:
+${existingFeatureList}
+
+NEW FEATURE REQUEST:
+${featureDesc}
+${codeContext ? `
+ACTUAL PROJECT CODE CONTEXT (provided by the developer):
+${codeContext}
+
+IMPORTANT: Use this real code context to generate steps that match the actual file structure, naming conventions, and patterns in the codebase. Reference real file paths and existing components/functions when writing prompts.
+` : ""}
+Generate build steps for this feature. Each step should reference the existing project context and assume previous steps have been completed.
+
+Also generate updated Mermaid diagrams that incorporate this new feature into the existing architecture.
+
+Respond ONLY with valid JSON. No markdown, no backticks.
+
+Format:
+{
+  "name": "Short name for this feature (3-5 words)",
+  "description": "One sentence describing what this feature adds",
+  "steps": [
+    {
+      "task": "Clear, actionable task description",
+      "prompt": "Ready-to-paste prompt for ${toolName} that builds this piece. Reference existing project files and patterns. Include specific tech stack details.",
+      "why": "Why this step matters for the feature",
+      "difficulty": "copy-paste|follow-along|think-first",
+      "verifyQuestion": "A question that forces the developer to understand what was built",
+      "warning": "Critical risk for this step, or null",
+      "seniorTip": "One practical tip from a senior engineer"
+    }
+  ],
+  "affectedLayers": ["layer IDs this feature touches, e.g. architecture, data, security"],
+  "diagramUpdates": {
+    "systemArchitecture": {
+      "mermaid": "Updated Mermaid graph TD code including the new feature's components. Keep existing nodes and ADD new ones.",
+      "description": "Updated description"
+    },
+    "userFlow": {
+      "mermaid": "Updated Mermaid flowchart TD with new user paths for this feature",
+      "description": "Updated description"
+    },
+    "erd": {
+      "mermaid": "Updated Mermaid erDiagram with any new entities/fields for this feature",
+      "description": "Updated description"
+    },
+    "componentTree": {
+      "mermaid": "Updated Mermaid graph TD with new frontend components",
+      "description": "Updated description"
+    },
+    "apiFlow": {
+      "mermaid": "Updated Mermaid sequenceDiagram with new API interactions",
+      "description": "Updated description"
+    }
+  },
+  "changelog": "2-3 sentences summarizing what this feature adds and what parts of the system it affects"
+}
+
+Generate 6-10 steps in the correct build order. Each step's prompt should reference what was built in previous steps.${skillLevel === "guided" ? " Lean toward copy-paste and follow-along difficulty." : ""}`;
 }
 
 // ─── AI Stack Recommender Prompt ──────────────────────────────────

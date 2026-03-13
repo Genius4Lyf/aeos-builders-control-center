@@ -1,5 +1,8 @@
 import { STORAGE_KEY, PROJECTS_KEY, PHASES, LAYER_CONNECTIONS } from "./constants";
-import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from "lz-string";
+import { compressToEncodedURIComponent, decompressFromEncodedURIComponent, compressToUTF16, decompressFromUTF16 } from "lz-string";
+
+// ─── Timestamp Helper ─────────────────────────────────────────────
+export function now() { return Date.now(); }
 
 // ─── Color Helpers ─────────────────────────────────────────────────
 
@@ -30,7 +33,14 @@ export function clearSession() {
 export function loadProjects() {
   try {
     const raw = localStorage.getItem(PROJECTS_KEY);
-    return raw ? JSON.parse(raw) : [];
+    if (!raw) return [];
+    // Try compressed format first (starts with non-JSON char)
+    if (raw[0] !== "[") {
+      const json = decompressFromUTF16(raw);
+      return json ? JSON.parse(json) : [];
+    }
+    // Backwards-compatible: parse uncompressed JSON
+    return JSON.parse(raw);
   } catch { return []; }
 }
 
@@ -44,12 +54,18 @@ export function saveProject(project) {
   }
   // Keep max 20 projects
   if (projects.length > 20) projects.pop();
-  try { localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects)); } catch { /* quota */ }
+  try {
+    const compressed = compressToUTF16(JSON.stringify(projects));
+    localStorage.setItem(PROJECTS_KEY, compressed);
+  } catch { /* quota */ }
 }
 
 export function deleteProject(id) {
   const projects = loadProjects().filter(p => p.id !== id);
-  try { localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects)); } catch { /* quota */ }
+  try {
+    const compressed = compressToUTF16(JSON.stringify(projects));
+    localStorage.setItem(PROJECTS_KEY, compressed);
+  } catch { /* quota */ }
 }
 
 export function generateId() {

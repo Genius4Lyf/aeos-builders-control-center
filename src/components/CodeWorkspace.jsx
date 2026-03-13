@@ -1,0 +1,675 @@
+import { useState, useMemo } from "react";
+import { LAYERS, PHASES } from "../constants";
+import { rgb } from "../utils";
+import { CopyButton } from "./ui";
+import ErrorLab from "./ErrorLab";
+import PromptBuilder from "./PromptBuilder";
+
+// Sprint grouping: map layer phases to sprint labels
+const SPRINT_MAP = {
+  plan: { num: 1, label: "Sprint 1 — Foundation", desc: "Define what you're building and how it's structured", color: "#E8C547" },
+  build: { num: 2, label: "Sprint 2 — Core Build", desc: "Set up your workspace and build the core features", color: "#7EE8A2" },
+  ship: { num: 3, label: "Sprint 3 — Harden & Ship", desc: "Secure, test, deploy, and prepare for users", color: "#FF8A65" },
+};
+
+// Difficulty badge colors
+const DIFF_COLORS = {
+  "copy-paste": { bg: "rgba(126,232,162,0.1)", border: "rgba(126,232,162,0.25)", text: "#7EE8A2", label: "COPY-PASTE" },
+  "follow-along": { bg: "rgba(232,197,71,0.1)", border: "rgba(232,197,71,0.25)", text: "#E8C547", label: "FOLLOW ALONG" },
+  "think-first": { bg: "rgba(206,147,216,0.1)", border: "rgba(206,147,216,0.25)", text: "#CE93D8", label: "THINK FIRST" },
+};
+
+export default function CodeWorkspace({
+  blueprint, config, name, checked, onToggle,
+  modelId, apiKey, answers,
+  onNavigateLayer, onAddFeature, addingFeature,
+  onRefreshSteps, refreshingSteps,
+}) {
+  const [activeSprint, setActiveSprint] = useState("all");
+  const [expandedStep, setExpandedStep] = useState(null);
+  const [activeToolTab, setActiveToolTab] = useState(null); // "prompt" | "error" | null
+  const [showAddFeature, setShowAddFeature] = useState(false);
+  const [newFeatureDesc, setNewFeatureDesc] = useState("");
+  const [featureCodeContext, setFeatureCodeContext] = useState("");
+  const [verifyAnswers, setVerifyAnswers] = useState({});
+  const [skippedSteps, setSkippedSteps] = useState({});
+  const [editingPrompt, setEditingPrompt] = useState(null); // globalIdx being edited
+  const [editedPrompts, setEditedPrompts] = useState({}); // globalIdx → edited prompt text
+
+  // Aggregate all buildSteps from all layers into a flat, ordered sequence
+  const allSteps = useMemo(() => {
+    if (!blueprint?.layers) return [];
+    const steps = [];
+    // Use recommendedPath for ordering if available, else default layer order
+    const order = blueprint.recommendedPath?.length === 11
+      ? blueprint.recommendedPath
+      : LAYERS.map(l => l.id);
+
+    for (const lid of order) {
+      const layerData = blueprint.layers[lid];
+      const layerDef = LAYERS.find(l => l.id === lid);
+      if (!layerData?.buildSteps?.length || !layerDef) continue;
+
+      layerData.buildSteps.forEach((step, idx) => {
+        steps.push({
+          ...step,
+          layerId: lid,
+          layerName: layerDef.name,
+          layerFull: layerDef.full,
+          layerColor: layerDef.color,
+          layerIcon: layerDef.icon,
+          phase: layerDef.phase,
+          globalIdx: steps.length,
+          localIdx: idx,
+          checkKey: `${lid}-${idx}`,
+        });
+      });
+    }
+    return steps;
+  }, [blueprint]);
+
+  // Added features (stored in blueprint.features)
+  const features = useMemo(() => blueprint?.features || [], [blueprint?.features]);
+
+  // Feature steps come after the main steps
+  const featureSteps = useMemo(() => {
+    if (!features.length) return [];
+    const steps = [];
+    features.forEach((feat, fi) => {
+      (feat.steps || []).forEach((step, si) => {
+        steps.push({
+          ...step,
+          layerId: "feature",
+          layerName: `Feature ${fi + 1}`,
+          layerFull: feat.name,
+          layerColor: "#14B8A6",
+          layerIcon: "✦",
+          phase: "feature",
+          globalIdx: allSteps.length + steps.length,
+          localIdx: si,
+          checkKey: `feature-${fi}-${si}`,
+          featureIdx: fi,
+        });
+      });
+    });
+    return steps;
+  }, [features, allSteps.length]);
+
+  const combinedSteps = [...allSteps, ...featureSteps];
+
+  // Group steps by sprint
+  const sprints = useMemo(() => {
+    const groups = {};
+    for (const step of allSteps) {
+      const sprint = SPRINT_MAP[step.phase];
+      if (!sprint) continue;
+      if (!groups[step.phase]) groups[step.phase] = { ...sprint, steps: [] };
+      groups[step.phase].steps.push(step);
+    }
+    // Add feature sprint if features exist
+    if (featureSteps.length) {
+      groups.feature = {
+        num: Object.keys(groups).length + 1,
+        label: `Sprint ${Object.keys(groups).length + 1} — New Features`,
+        desc: "Features added after the initial build",
+        color: "#14B8A6",
+        steps: featureSteps,
+      };
+    }
+    return groups;
+  }, [allSteps, featureSteps]);
+
+  // Progress stats (skipped steps count as handled)
+  const totalSteps = combinedSteps.length;
+  const doneSteps = combinedSteps.filter(s => checked[s.checkKey]).length;
+  const skippedCount = combinedSteps.filter(s => skippedSteps[s.checkKey]).length;
+  const handledSteps = doneSteps + skippedCount;
+  const progressPct = totalSteps ? Math.round((handledSteps / totalSteps) * 100) : 0;
+
+  // Filter steps by active sprint
+  const visibleSteps = activeSprint === "all"
+    ? combinedSteps
+    : sprints[activeSprint]?.steps || [];
+
+  if (!blueprint?.layers || totalSteps === 0) {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: 400, gap: 16, opacity: 0.5 }}>
+        <div style={{ fontSize: 40 }}>◈</div>
+        <div style={{ fontFamily: "Syne,sans-serif", fontSize: 18, fontWeight: 700, color: "#fff" }}>No Build Steps Yet</div>
+        <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.3)", textAlign: "center", maxWidth: 360, lineHeight: 1.7 }}>
+          Build steps are generated automatically with your blueprint. They'll appear here as an ordered coding sequence.
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ animation: "fadeUp 0.3s ease both" }}>
+      {/* Header */}
+      <div style={{ marginBottom: 20 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <div style={{
+              width: 40, height: 40, borderRadius: 12,
+              background: "linear-gradient(135deg, rgba(126,232,162,0.15), rgba(79,196,207,0.15))",
+              border: "1px solid rgba(126,232,162,0.3)",
+              display: "flex", alignItems: "center", justifyContent: "center",
+              fontSize: 20, fontFamily: "Syne,sans-serif", fontWeight: 900, color: "#7EE8A2",
+            }}>◈</div>
+            <div>
+              <div style={{ fontFamily: "Syne,sans-serif", fontSize: 22, fontWeight: 800, color: "#fff" }}>CODE</div>
+              <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.25)", letterSpacing: 2, marginTop: 2 }}>
+                {totalSteps} STEPS · {Object.keys(sprints).length} SPRINTS · {doneSteps} DONE{skippedCount > 0 ? ` · ${skippedCount} SKIPPED` : ""}
+              </div>
+            </div>
+          </div>
+          <button
+            onClick={() => setShowAddFeature(!showAddFeature)}
+            style={{
+              padding: "8px 16px", borderRadius: 8, cursor: "pointer",
+              background: showAddFeature ? "rgba(20,184,166,0.15)" : "rgba(20,184,166,0.08)",
+              border: "1px solid rgba(20,184,166,0.3)",
+              fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "#14B8A6",
+              display: "flex", alignItems: "center", gap: 6,
+            }}>
+            <span style={{ fontSize: 14 }}>+</span> ADD FEATURE
+          </button>
+        </div>
+        <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.35)", lineHeight: 1.7 }}>
+          {config?.skillLevel === "guided"
+            ? "Follow these steps in order — each one has a prompt you can copy-paste into your AI tool. Check them off as you go."
+            : "Ordered coding sequence aggregated from all layers. Each step has a ready-to-paste prompt for your AI tool."
+          }
+        </div>
+      </div>
+
+      {/* Progress Bar */}
+      <div style={{ marginBottom: 20, padding: "14px 18px", borderRadius: 12, background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+          <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.3)", letterSpacing: 2 }}>OVERALL PROGRESS</span>
+          <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 11, fontWeight: 700, color: progressPct >= 75 ? "#7EE8A2" : progressPct >= 40 ? "#E8C547" : "rgba(255,255,255,0.4)" }}>{progressPct}%</span>
+        </div>
+        <div style={{ height: 6, borderRadius: 3, background: "rgba(255,255,255,0.06)", overflow: "hidden" }}>
+          <div style={{ height: "100%", width: `${progressPct}%`, borderRadius: 3, background: progressPct >= 75 ? "#7EE8A2" : progressPct >= 40 ? "#E8C547" : "#FF8A65", transition: "width 0.4s ease" }} />
+        </div>
+        {/* Sprint mini-progress */}
+        <div style={{ display: "flex", gap: 12, marginTop: 10 }}>
+          {Object.entries(sprints).map(([key, sprint]) => {
+            const sDone = sprint.steps.filter(s => checked[s.checkKey] || skippedSteps[s.checkKey]).length;
+            const sPct = sprint.steps.length ? Math.round((sDone / sprint.steps.length) * 100) : 0;
+            return (
+              <div key={key} style={{ flex: 1 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 3 }}>
+                  <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: sprint.color, letterSpacing: 1 }}>S{sprint.num}</span>
+                  <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.2)" }}>{sDone}/{sprint.steps.length}</span>
+                </div>
+                <div style={{ height: 3, borderRadius: 2, background: "rgba(255,255,255,0.04)" }}>
+                  <div style={{ height: "100%", width: `${sPct}%`, borderRadius: 2, background: sprint.color, transition: "width 0.3s ease" }} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Refresh steps banner — shows when input questions answered but steps not yet refreshed */}
+      {(() => {
+        const INPUT_IDS = ["intent", "architecture", "data"];
+        const needsRefresh = INPUT_IDS.some(lid => {
+          const d = blueprint?.layers?.[lid];
+          if (!d?.questions?.length || d._deepened) return false;
+          return d.questions.some((_, i) => answers[`${lid}-q${i}`]?.trim());
+        });
+        if (!needsRefresh) return null;
+        return (
+          <div style={{
+            marginBottom: 16, padding: "12px 16px", borderRadius: 12,
+            background: "rgba(232,197,71,0.06)", border: "1px solid rgba(232,197,71,0.15)",
+            display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12,
+          }}>
+            <div>
+              <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "#E8C547", fontWeight: 700, marginBottom: 3 }}>
+                Steps can be personalized
+              </div>
+              <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.35)", lineHeight: 1.5 }}>
+                You've answered planning questions — refresh to get coding prompts tailored to your specific answers.
+              </div>
+            </div>
+            <button
+              onClick={onRefreshSteps}
+              disabled={refreshingSteps}
+              style={{
+                padding: "8px 16px", borderRadius: 8, cursor: refreshingSteps ? "not-allowed" : "pointer", flexShrink: 0,
+                background: refreshingSteps ? "rgba(232,197,71,0.05)" : "rgba(232,197,71,0.12)",
+                border: "1px solid rgba(232,197,71,0.3)",
+                fontFamily: "JetBrains Mono,monospace", fontSize: 9, fontWeight: 700, letterSpacing: 1,
+                color: "#E8C547",
+              }}>
+              {refreshingSteps ? "REFRESHING..." : "⟳ REFRESH STEPS"}
+            </button>
+          </div>
+        );
+      })()}
+
+      {/* Add Feature Panel */}
+      {showAddFeature && (
+        <div style={{
+          marginBottom: 20, padding: 18, borderRadius: 14,
+          background: "rgba(20,184,166,0.04)", border: "1px solid rgba(20,184,166,0.15)",
+        }}>
+          <div style={{ fontFamily: "Syne,sans-serif", fontSize: 14, fontWeight: 700, color: "#14B8A6", marginBottom: 10 }}>Add New Feature</div>
+          <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.3)", marginBottom: 12, lineHeight: 1.6 }}>
+            Describe the feature you want to add. AEOS will generate new coding steps, update diagrams, and sync everything.
+          </div>
+          <textarea
+            value={newFeatureDesc}
+            onChange={e => setNewFeatureDesc(e.target.value)}
+            placeholder="e.g., Add a real-time chat feature using WebSockets where users can create chat rooms and send messages..."
+            style={{
+              width: "100%", minHeight: 80, padding: 12, borderRadius: 10,
+              background: "rgba(0,0,0,0.3)", border: "1px solid rgba(20,184,166,0.2)",
+              fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "#E8E8F0",
+              resize: "vertical", lineHeight: 1.6, outline: "none",
+            }}
+          />
+          <details style={{ marginTop: 10, cursor: "pointer" }}>
+            <summary style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.25)", letterSpacing: 1 }}>
+              PASTE CODE CONTEXT (optional — helps AI understand your actual project)
+            </summary>
+            <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.2)", marginTop: 6, marginBottom: 6, lineHeight: 1.6 }}>
+              Paste your file tree, key component code, or relevant files. This helps the AI generate steps that match your actual codebase instead of guessing.
+            </div>
+            <textarea
+              value={featureCodeContext}
+              onChange={e => setFeatureCodeContext(e.target.value)}
+              placeholder={"e.g., paste your file structure:\nsrc/\n  components/\n    Chat.jsx\n    MessageList.jsx\n  api/\n    routes.js\n\nOr paste relevant code snippets..."}
+              style={{
+                width: "100%", minHeight: 100, padding: 12, borderRadius: 10,
+                background: "rgba(0,0,0,0.3)", border: "1px solid rgba(20,184,166,0.12)",
+                fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "#E8E8F0",
+                resize: "vertical", lineHeight: 1.6, outline: "none",
+              }}
+            />
+          </details>
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 10 }}>
+            <button
+              onClick={() => { setShowAddFeature(false); setNewFeatureDesc(""); }}
+              style={{
+                padding: "8px 16px", borderRadius: 8, cursor: "pointer",
+                background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.1)",
+                fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.4)",
+              }}>
+              CANCEL
+            </button>
+            <button
+              onClick={() => {
+                if (newFeatureDesc.trim() && onAddFeature) {
+                  onAddFeature(newFeatureDesc.trim(), featureCodeContext.trim() || null);
+                  setNewFeatureDesc("");
+                  setFeatureCodeContext("");
+                  setShowAddFeature(false);
+                }
+              }}
+              disabled={!newFeatureDesc.trim() || addingFeature}
+              style={{
+                padding: "8px 20px", borderRadius: 8, cursor: newFeatureDesc.trim() && !addingFeature ? "pointer" : "not-allowed",
+                background: newFeatureDesc.trim() && !addingFeature ? "rgba(20,184,166,0.15)" : "rgba(255,255,255,0.03)",
+                border: "1px solid rgba(20,184,166,0.3)",
+                fontFamily: "JetBrains Mono,monospace", fontSize: 10, fontWeight: 700,
+                color: newFeatureDesc.trim() && !addingFeature ? "#14B8A6" : "rgba(255,255,255,0.2)",
+              }}>
+              {addingFeature ? "GENERATING..." : "GENERATE STEPS"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Tool Tabs: Prompt Builder + Error Lab */}
+      <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+        <button
+          onClick={() => setActiveToolTab(activeToolTab === "prompt" ? null : "prompt")}
+          style={{
+            padding: "8px 14px", borderRadius: 8, cursor: "pointer",
+            background: activeToolTab === "prompt" ? "rgba(206,147,216,0.1)" : "rgba(255,255,255,0.03)",
+            border: `1px solid ${activeToolTab === "prompt" ? "rgba(206,147,216,0.25)" : "rgba(255,255,255,0.06)"}`,
+            fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
+            color: activeToolTab === "prompt" ? "#CE93D8" : "rgba(255,255,255,0.3)",
+            display: "flex", alignItems: "center", gap: 5,
+          }}>
+          <span style={{ fontSize: 10 }}>✦</span> PROMPT BUILDER
+        </button>
+        <button
+          onClick={() => setActiveToolTab(activeToolTab === "error" ? null : "error")}
+          style={{
+            padding: "8px 14px", borderRadius: 8, cursor: "pointer",
+            background: activeToolTab === "error" ? "rgba(255,138,101,0.1)" : "rgba(255,255,255,0.03)",
+            border: `1px solid ${activeToolTab === "error" ? "rgba(255,138,101,0.25)" : "rgba(255,255,255,0.06)"}`,
+            fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
+            color: activeToolTab === "error" ? "#FF8A65" : "rgba(255,255,255,0.3)",
+            display: "flex", alignItems: "center", gap: 5,
+          }}>
+          <span style={{ fontSize: 10 }}>💥</span> ERROR LAB
+        </button>
+      </div>
+
+      {/* Embedded Tool */}
+      {activeToolTab === "prompt" && (
+        <div style={{ marginBottom: 20, borderRadius: 14, border: "1px solid rgba(206,147,216,0.15)", overflow: "hidden" }}>
+          <PromptBuilder
+            projectName={name}
+            projectDesc={blueprint?.projectSummary || ""}
+            techStack={config?.techStack}
+            skillLevel={config?.skillLevel}
+            aiTool={config?.aiToolName}
+            ide={config?.ideName}
+            modelId={modelId}
+            apiKey={apiKey}
+            blueprint={blueprint}
+            answers={answers}
+            onNavigateLayer={onNavigateLayer}
+          />
+        </div>
+      )}
+
+      {activeToolTab === "error" && (
+        <div style={{ marginBottom: 20, borderRadius: 14, border: "1px solid rgba(255,138,101,0.15)", overflow: "hidden" }}>
+          <ErrorLab
+            projectName={name}
+            techStack={config?.techStack}
+            skillLevel={config?.skillLevel}
+            modelId={modelId}
+            apiKey={apiKey}
+            onNavigateLayer={onNavigateLayer}
+          />
+        </div>
+      )}
+
+      {/* Sprint Filter */}
+      <div style={{ display: "flex", gap: 6, marginBottom: 16, flexWrap: "wrap" }}>
+        <button
+          onClick={() => setActiveSprint("all")}
+          style={{
+            padding: "6px 12px", borderRadius: 6, cursor: "pointer",
+            background: activeSprint === "all" ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.02)",
+            border: `1px solid ${activeSprint === "all" ? "rgba(255,255,255,0.15)" : "rgba(255,255,255,0.06)"}`,
+            fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
+            color: activeSprint === "all" ? "#fff" : "rgba(255,255,255,0.3)",
+          }}>
+          ALL ({totalSteps})
+        </button>
+        {Object.entries(sprints).map(([key, sprint]) => (
+          <button key={key}
+            onClick={() => setActiveSprint(key)}
+            style={{
+              padding: "6px 12px", borderRadius: 6, cursor: "pointer",
+              background: activeSprint === key ? `rgba(${rgb(sprint.color)},0.1)` : "rgba(255,255,255,0.02)",
+              border: `1px solid ${activeSprint === key ? `rgba(${rgb(sprint.color)},0.25)` : "rgba(255,255,255,0.06)"}`,
+              fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
+              color: activeSprint === key ? sprint.color : "rgba(255,255,255,0.3)",
+            }}>
+            S{sprint.num} ({sprint.steps.length})
+          </button>
+        ))}
+      </div>
+
+      {/* Features changelog */}
+      {features.length > 0 && (
+        <div style={{ marginBottom: 16, padding: "10px 14px", borderRadius: 10, background: "rgba(20,184,166,0.04)", border: "1px solid rgba(20,184,166,0.1)" }}>
+          <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "#14B8A6", letterSpacing: 2, marginBottom: 6 }}>ADDED FEATURES</div>
+          {features.map((feat, i) => (
+            <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+              <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "#14B8A6" }}>✦</span>
+              <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.5)" }}>{feat.name}</span>
+              <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.15)" }}>{feat.steps?.length || 0} steps</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Steps List */}
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {visibleSteps.map((step, i) => {
+          const isDone = checked[step.checkKey];
+          const isSkipped = skippedSteps[step.checkKey];
+          const isExpanded = expandedStep === step.globalIdx;
+          const diff = DIFF_COLORS[step.difficulty] || DIFF_COLORS["follow-along"];
+          const isVerified = verifyAnswers[step.globalIdx]?.trim();
+          const isEditing = editingPrompt === step.globalIdx;
+          const currentPrompt = editedPrompts[step.globalIdx] || step.prompt;
+
+          // Sprint header when entering a new sprint
+          const prevStep = i > 0 ? visibleSteps[i - 1] : null;
+          const showSprintHeader = activeSprint === "all" && (!prevStep || prevStep.phase !== step.phase);
+          const sprintInfo = SPRINT_MAP[step.phase] || (step.phase === "feature" ? sprints.feature : null);
+
+          return (
+            <div key={step.checkKey}>
+              {/* Sprint divider */}
+              {showSprintHeader && sprintInfo && (
+                <div style={{
+                  padding: "12px 16px", marginBottom: 8, marginTop: i > 0 ? 16 : 0,
+                  borderRadius: 10, background: `rgba(${rgb(sprintInfo.color)},0.04)`,
+                  border: `1px solid rgba(${rgb(sprintInfo.color)},0.1)`,
+                }}>
+                  <div style={{ fontFamily: "Syne,sans-serif", fontSize: 14, fontWeight: 700, color: sprintInfo.color }}>{sprintInfo.label}</div>
+                  <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.3)", marginTop: 2 }}>{sprintInfo.desc}</div>
+                </div>
+              )}
+
+              {/* Step Card */}
+              <div style={{
+                borderRadius: 12, overflow: "hidden",
+                background: isSkipped ? "rgba(255,255,255,0.01)" : isDone ? "rgba(126,232,162,0.03)" : "rgba(255,255,255,0.02)",
+                border: `1px solid ${isSkipped ? "rgba(255,255,255,0.04)" : isDone ? "rgba(126,232,162,0.12)" : isExpanded ? `rgba(${rgb(step.layerColor)},0.2)` : "rgba(255,255,255,0.06)"}`,
+                transition: "all 0.2s", opacity: isSkipped ? 0.5 : 1,
+              }}>
+                {/* Step header */}
+                <div
+                  onClick={() => setExpandedStep(isExpanded ? null : step.globalIdx)}
+                  style={{
+                    padding: "12px 16px", cursor: "pointer", display: "flex", alignItems: "flex-start", gap: 10,
+                  }}
+                >
+                  {/* Checkbox */}
+                  <button
+                    onClick={e => { e.stopPropagation(); onToggle(step.checkKey); }}
+                    style={{
+                      width: 20, height: 20, borderRadius: 5, cursor: "pointer", flexShrink: 0, marginTop: 1,
+                      background: isDone ? step.layerColor : "rgba(255,255,255,0.04)",
+                      border: `1.5px solid ${isDone ? step.layerColor : "rgba(255,255,255,0.15)"}`,
+                      display: "flex", alignItems: "center", justifyContent: "center",
+                      color: isDone ? "#0A0A0F" : "transparent", fontSize: 11, fontWeight: 700,
+                    }}>
+                    {isDone ? "✓" : ""}
+                  </button>
+
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    {/* Step number + layer tag */}
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4, flexWrap: "wrap" }}>
+                      <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.2)" }}>#{step.globalIdx + 1}</span>
+                      <button
+                        onClick={e => { e.stopPropagation(); if (step.layerId !== "feature") onNavigateLayer?.(step.layerId); }}
+                        style={{
+                          padding: "1px 6px", borderRadius: 4, cursor: step.layerId !== "feature" ? "pointer" : "default",
+                          background: `rgba(${rgb(step.layerColor)},0.08)`, border: `1px solid rgba(${rgb(step.layerColor)},0.2)`,
+                          fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: step.layerColor,
+                          display: "inline-flex", alignItems: "center", gap: 3,
+                        }}>
+                        <span style={{ fontSize: 9 }}>{step.layerIcon}</span> {step.layerName}
+                      </button>
+                      <span style={{
+                        padding: "1px 6px", borderRadius: 4,
+                        background: diff.bg, border: `1px solid ${diff.border}`,
+                        fontFamily: "JetBrains Mono,monospace", fontSize: 7, letterSpacing: 1, color: diff.text,
+                      }}>{diff.label}</span>
+                    </div>
+                    {/* Task description */}
+                    <div style={{
+                      fontFamily: "JetBrains Mono,monospace", fontSize: 12, fontWeight: 600,
+                      color: isSkipped ? "rgba(255,255,255,0.25)" : isDone ? "rgba(255,255,255,0.4)" : "#E8E8F0",
+                      lineHeight: 1.5, textDecoration: isDone || isSkipped ? "line-through" : "none",
+                    }}>
+                      {isSkipped && <span style={{ fontSize: 8, color: "rgba(255,255,255,0.2)", letterSpacing: 1, marginRight: 6 }}>SKIPPED</span>}
+                      {step.task}
+                    </div>
+                  </div>
+
+                  {/* Expand chevron */}
+                  <span style={{
+                    fontSize: 12, color: "rgba(255,255,255,0.2)", marginTop: 4,
+                    transform: isExpanded ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.2s",
+                  }}>▾</span>
+                </div>
+
+                {/* Expanded content */}
+                {isExpanded && (
+                  <div style={{ padding: "0 16px 16px" }}>
+                    {/* Why */}
+                    {step.why && (
+                      <div style={{ padding: "10px 12px", marginBottom: 10, borderRadius: 8, background: "rgba(232,197,71,0.04)", border: "1px solid rgba(232,197,71,0.1)" }}>
+                        <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "#E8C547", letterSpacing: 2, marginBottom: 4 }}>WHY THIS MATTERS</div>
+                        <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.4)", lineHeight: 1.6 }}>{step.why}</div>
+                      </div>
+                    )}
+
+                    {/* Warning */}
+                    {step.warning && (
+                      <div style={{ padding: "10px 12px", marginBottom: 10, borderRadius: 8, background: "rgba(255,80,80,0.06)", border: "1px solid rgba(255,80,80,0.15)" }}>
+                        <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "#FF5A5A", letterSpacing: 2, marginBottom: 4 }}>⚠ WARNING</div>
+                        <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,200,200,0.7)", lineHeight: 1.6 }}>{step.warning}</div>
+                      </div>
+                    )}
+
+                    {/* Action buttons: Skip + Edit */}
+                    <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
+                      <button
+                        onClick={() => setSkippedSteps(p => ({ ...p, [step.checkKey]: !isSkipped }))}
+                        style={{
+                          padding: "5px 12px", borderRadius: 6, cursor: "pointer",
+                          background: isSkipped ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.03)",
+                          border: "1px solid rgba(255,255,255,0.1)",
+                          fontFamily: "JetBrains Mono,monospace", fontSize: 8, letterSpacing: 1,
+                          color: isSkipped ? "#E8C547" : "rgba(255,255,255,0.3)",
+                        }}>
+                        {isSkipped ? "↩ UNSKIP" : "⏭ SKIP"}
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (isEditing) {
+                            setEditingPrompt(null);
+                          } else {
+                            if (!editedPrompts[step.globalIdx]) {
+                              setEditedPrompts(p => ({ ...p, [step.globalIdx]: step.prompt }));
+                            }
+                            setEditingPrompt(step.globalIdx);
+                          }
+                        }}
+                        style={{
+                          padding: "5px 12px", borderRadius: 6, cursor: "pointer",
+                          background: isEditing ? `rgba(${rgb(step.layerColor)},0.1)` : "rgba(255,255,255,0.03)",
+                          border: `1px solid ${isEditing ? `rgba(${rgb(step.layerColor)},0.25)` : "rgba(255,255,255,0.1)"}`,
+                          fontFamily: "JetBrains Mono,monospace", fontSize: 8, letterSpacing: 1,
+                          color: isEditing ? step.layerColor : "rgba(255,255,255,0.3)",
+                        }}>
+                        {isEditing ? "✓ DONE EDITING" : "✎ EDIT PROMPT"}
+                      </button>
+                      {editedPrompts[step.globalIdx] && !isEditing && editedPrompts[step.globalIdx] !== step.prompt && (
+                        <button
+                          onClick={() => setEditedPrompts(p => { const n = { ...p }; delete n[step.globalIdx]; return n; })}
+                          style={{
+                            padding: "5px 12px", borderRadius: 6, cursor: "pointer",
+                            background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.1)",
+                            fontFamily: "JetBrains Mono,monospace", fontSize: 8, letterSpacing: 1,
+                            color: "rgba(255,255,255,0.3)",
+                          }}>
+                          ↩ RESET PROMPT
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Prompt — the main event */}
+                    <div style={{ position: "relative", marginBottom: 10 }}>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+                        <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: step.layerColor, letterSpacing: 2 }}>
+                          PROMPT FOR YOUR AI TOOL{editedPrompts[step.globalIdx] && editedPrompts[step.globalIdx] !== step.prompt ? " (EDITED)" : ""}
+                        </span>
+                        <CopyButton text={currentPrompt} color={step.layerColor} />
+                      </div>
+                      {isEditing ? (
+                        <textarea
+                          value={editedPrompts[step.globalIdx] || ""}
+                          onChange={e => setEditedPrompts(p => ({ ...p, [step.globalIdx]: e.target.value }))}
+                          style={{
+                            width: "100%", minHeight: 180, padding: 14, borderRadius: 10,
+                            background: "rgba(0,0,0,0.35)", border: `1px solid rgba(${rgb(step.layerColor)},0.25)`,
+                            fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.75)",
+                            whiteSpace: "pre-wrap", lineHeight: 1.7, resize: "vertical", outline: "none",
+                            caretColor: step.layerColor,
+                          }}
+                        />
+                      ) : (
+                        <pre style={{
+                          padding: 14, borderRadius: 10,
+                          background: "rgba(0,0,0,0.35)", border: `1px solid rgba(${rgb(step.layerColor)},0.12)`,
+                          fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.65)",
+                          whiteSpace: "pre-wrap", wordBreak: "break-word", lineHeight: 1.7,
+                          maxHeight: 300, overflow: "auto",
+                        }}>{currentPrompt}</pre>
+                      )}
+                    </div>
+
+                    {/* Senior Tip */}
+                    {step.seniorTip && (
+                      <div style={{ padding: "10px 12px", marginBottom: 10, borderRadius: 8, background: "rgba(79,196,207,0.04)", border: "1px solid rgba(79,196,207,0.1)" }}>
+                        <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "#4FC4CF", letterSpacing: 2, marginBottom: 4 }}>SENIOR TIP</div>
+                        <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.4)", lineHeight: 1.6 }}>{step.seniorTip}</div>
+                      </div>
+                    )}
+
+                    {/* Verification Checkpoint */}
+                    {step.verifyQuestion && (
+                      <div style={{ padding: "12px 14px", borderRadius: 10, background: "rgba(206,147,216,0.04)", border: "1px solid rgba(206,147,216,0.12)" }}>
+                        <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "#CE93D8", letterSpacing: 2, marginBottom: 6 }}>✓ CHECKPOINT — VERIFY YOU UNDERSTAND</div>
+                        <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.5)", lineHeight: 1.6, marginBottom: 8 }}>{step.verifyQuestion}</div>
+                        <textarea
+                          value={verifyAnswers[step.globalIdx] || ""}
+                          onChange={e => setVerifyAnswers(p => ({ ...p, [step.globalIdx]: e.target.value }))}
+                          placeholder="Type your answer to prove you understand this step..."
+                          style={{
+                            width: "100%", minHeight: 50, padding: 10, borderRadius: 8,
+                            background: "rgba(0,0,0,0.2)", border: "1px solid rgba(206,147,216,0.1)",
+                            fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "#E8E8F0",
+                            resize: "vertical", lineHeight: 1.5, outline: "none",
+                          }}
+                        />
+                        {isVerified && (
+                          <div style={{ marginTop: 6, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "#7EE8A2" }}>
+                            ✓ Answered — you're building understanding, not just copying code
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Completion message */}
+      {progressPct === 100 && (
+        <div style={{
+          marginTop: 24, padding: 20, borderRadius: 14, textAlign: "center",
+          background: "rgba(126,232,162,0.06)", border: "1px solid rgba(126,232,162,0.2)",
+        }}>
+          <div style={{ fontSize: 32, marginBottom: 8 }}>🎉</div>
+          <div style={{ fontFamily: "Syne,sans-serif", fontSize: 18, fontWeight: 800, color: "#7EE8A2", marginBottom: 6 }}>All Steps Complete!</div>
+          <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.4)", lineHeight: 1.7 }}>
+            You've worked through every coding step. You can add new features to keep building, or review the layers for deeper insights.
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -7,9 +7,12 @@ import ErrorLab from "./ErrorLab";
 import PromptBuilder from "./PromptBuilder";
 import BirdEyeView from "./BirdEyeView";
 import CompareView from "./CompareView";
+import ResearchView from "./ResearchView";
+import DiagramsView from "./DiagramsView";
+import CodeWorkspace from "./CodeWorkspace";
 import TutorialOverlay from "./TutorialOverlay";
 
-export default function Dashboard({ name, blueprint, config, onReset, checked, onToggle, notes, onNote, answers, onAnswer, onDeepenLayer, modelId, apiKey, disciplineMode, onToggleDiscipline }) {
+export default function Dashboard({ name, blueprint, config, onReset, checked, onToggle, notes, onNote, answers, onAnswer, onDeepenLayer, modelId, apiKey, disciplineMode, onToggleDiscipline, onAddFeature, addingFeature, onRefreshSteps, refreshingSteps }) {
   const [activeView, setActiveView] = useState("layers"); // layers | errorlab
   const [activeLayer, setActiveLayer] = useState(() => {
     return blueprint.recommendedPath?.[0] || "intent";
@@ -153,6 +156,24 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
 
     return reqs;
   }
+
+  // ─── CODE Workspace Unlock Logic ─────────────────────────────────
+  // CODE unlocks after all input layers (intent, architecture, data) have questions answered
+  const INPUT_LAYER_IDS = ["intent", "architecture", "data"];
+  const isCodeUnlocked = INPUT_LAYER_IDS.every(lid => {
+    const d = blueprint.layers?.[lid];
+    if (!d?.questions?.length) return true; // no questions = no blocker
+    const answered = d.questions.filter((_, i) => answers[`${lid}-q${i}`]?.trim()).length;
+    return answered >= d.questions.length;
+  });
+
+  // How many input questions remain (for the locked message)
+  const inputQuestionsRemaining = INPUT_LAYER_IDS.reduce((sum, lid) => {
+    const d = blueprint.layers?.[lid];
+    if (!d?.questions?.length) return sum;
+    const answered = d.questions.filter((_, i) => answers[`${lid}-q${i}`]?.trim()).length;
+    return sum + (d.questions.length - answered);
+  }, 0);
 
   const totalT = LAYERS.reduce((s, l) => { const d = blueprint.layers?.[l.id]; return s + (d?.buildSteps?.length || d?.checklist?.length || 0); }, 0);
   const doneT = LAYERS.reduce((s, l) => { const d = blueprint.layers?.[l.id]; const items = d?.buildSteps || d?.checklist || []; return s + items.filter((_, i) => checked[`${l.id}-${i}`]).length; }, 0);
@@ -359,7 +380,18 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
           <button data-tour="mode-toggle" onClick={() => setGuidedMode(!guidedMode)} style={{ padding: "7px 14px", background: guidedMode ? "rgba(126,232,162,0.1)" : "rgba(255,255,255,0.05)", border: `1px solid ${guidedMode ? "rgba(126,232,162,0.3)" : "rgba(255,255,255,0.08)"}`, borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: guidedMode ? "#7EE8A2" : "rgba(255,255,255,0.4)", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
             {guidedMode ? "GUIDED" : "ALL"}
           </button>
-          <button onClick={onToggleDiscipline} style={{ padding: "7px 14px", background: disciplineMode ? "rgba(255,138,101,0.12)" : "rgba(255,255,255,0.05)", border: `1px solid ${disciplineMode ? "rgba(255,138,101,0.35)" : "rgba(255,255,255,0.08)"}`, borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: disciplineMode ? "#FF8A65" : "rgba(255,255,255,0.4)", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
+          <button onClick={() => {
+            onToggleDiscipline();
+            // When turning discipline ON, navigate to the first incomplete layer
+            if (!disciplineMode) {
+              const path = guidedMode ? guidedPath : LAYERS.map(l => l.id);
+              const firstIncomplete = path.find(lid => !isLayerComplete(lid));
+              if (firstIncomplete) {
+                setActiveLayer(firstIncomplete);
+                setActiveView("layers");
+              }
+            }
+          }} style={{ padding: "7px 14px", background: disciplineMode ? "rgba(255,138,101,0.12)" : "rgba(255,255,255,0.05)", border: `1px solid ${disciplineMode ? "rgba(255,138,101,0.35)" : "rgba(255,255,255,0.08)"}`, borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: disciplineMode ? "#FF8A65" : "rgba(255,255,255,0.4)", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
             {disciplineMode ? "🔒 DISCIPLINE" : "🔓 FREE"}
           </button>
           <button onClick={() => setActiveView(activeView === "birdseye" ? "layers" : "birdseye")} style={{ padding: "7px 14px", background: activeView === "birdseye" ? "rgba(79,196,207,0.1)" : "rgba(255,255,255,0.05)", border: `1px solid ${activeView === "birdseye" ? "rgba(79,196,207,0.3)" : "rgba(255,255,255,0.08)"}`, borderRadius: 8, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: activeView === "birdseye" ? "#4FC4CF" : "rgba(255,255,255,0.4)", cursor: "pointer", letterSpacing: 2, transition: "all 0.2s" }}>
@@ -397,7 +429,7 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                 return (
                   <div key={lid} style={{ display: "flex", alignItems: "center" }}>
                     <button
-                      onClick={() => { if (!locked) setActiveLayer(lid); }}
+                      onClick={() => { if (!locked) { setActiveLayer(lid); setActiveView("layers"); } }}
                       title={locked ? `Complete previous layer to unlock` : l.full}
                       style={{
                         display: "flex", alignItems: "center", gap: 6, padding: "6px 12px",
@@ -461,6 +493,20 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
               }}>
               <span style={{ fontSize: 10 }}>{layer?.icon || "◎"}</span> {layer?.name?.toUpperCase() || "LAYER"}
             </button>
+            <button
+              onClick={() => { if (isCodeUnlocked) setActiveView(activeView === "code" ? "layers" : "code"); }}
+              title={isCodeUnlocked ? "Open the coding workspace" : `Complete all planning questions first (${inputQuestionsRemaining} remaining)`}
+              style={{
+                padding: "6px 14px", borderRadius: 7, cursor: isCodeUnlocked ? "pointer" : "not-allowed",
+                background: activeView === "code" ? "rgba(126,232,162,0.1)" : "rgba(255,255,255,0.03)",
+                border: `1px solid ${activeView === "code" ? "rgba(126,232,162,0.25)" : "rgba(255,255,255,0.06)"}`,
+                fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
+                color: activeView === "code" ? "#7EE8A2" : isCodeUnlocked ? "rgba(255,255,255,0.3)" : "rgba(255,255,255,0.15)",
+                display: "flex", alignItems: "center", gap: 5, transition: "all 0.2s",
+                opacity: isCodeUnlocked ? 1 : 0.5,
+              }}>
+              <span style={{ fontSize: 10 }}>{isCodeUnlocked ? "◈" : "🔒"}</span> CODE
+            </button>
             <button onClick={() => setActiveView(activeView === "promptbuilder" ? "layers" : "promptbuilder")}
               style={{
                 padding: "6px 14px", borderRadius: 7, cursor: "pointer",
@@ -471,6 +517,28 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                 display: "flex", alignItems: "center", gap: 5, transition: "all 0.2s",
               }}>
               <span style={{ fontSize: 10 }}>✦</span> PROMPTS
+            </button>
+            <button onClick={() => setActiveView(activeView === "research" ? "layers" : "research")}
+              style={{
+                padding: "6px 14px", borderRadius: 7, cursor: "pointer",
+                background: activeView === "research" ? "rgba(20,184,166,0.1)" : "rgba(255,255,255,0.03)",
+                border: `1px solid ${activeView === "research" ? "rgba(20,184,166,0.25)" : "rgba(255,255,255,0.06)"}`,
+                fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
+                color: activeView === "research" ? "#14B8A6" : "rgba(255,255,255,0.3)",
+                display: "flex", alignItems: "center", gap: 5, transition: "all 0.2s",
+              }}>
+              <span style={{ fontSize: 10 }}>◎</span> RESEARCH
+            </button>
+            <button onClick={() => setActiveView(activeView === "diagrams" ? "layers" : "diagrams")}
+              style={{
+                padding: "6px 14px", borderRadius: 7, cursor: "pointer",
+                background: activeView === "diagrams" ? "rgba(79,196,207,0.1)" : "rgba(255,255,255,0.03)",
+                border: `1px solid ${activeView === "diagrams" ? "rgba(79,196,207,0.25)" : "rgba(255,255,255,0.06)"}`,
+                fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
+                color: activeView === "diagrams" ? "#4FC4CF" : "rgba(255,255,255,0.3)",
+                display: "flex", alignItems: "center", gap: 5, transition: "all 0.2s",
+              }}>
+              <span style={{ fontSize: 10 }}>⬡</span> DIAGRAMS
             </button>
             <button onClick={() => setActiveView(activeView === "errorlab" ? "layers" : "errorlab")}
               style={{
@@ -521,7 +589,7 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                   return (
                     <div data-tour="guided-nav" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 20, gap: 12 }}>
                       <button
-                        onClick={() => { if (guidedCurrent > 0) setActiveLayer(guidedPath[guidedCurrent - 1]); }}
+                        onClick={() => { if (guidedCurrent > 0) { setActiveLayer(guidedPath[guidedCurrent - 1]); setActiveView("layers"); } }}
                         disabled={guidedCurrent <= 0}
                         style={{
                           padding: "12px 20px", borderRadius: 10, cursor: guidedCurrent > 0 ? "pointer" : "not-allowed",
@@ -535,7 +603,7 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                       </button>
 
                       <button
-                        onClick={() => { if (canGoNext) setActiveLayer(guidedPath[guidedCurrent + 1]); }}
+                        onClick={() => { if (canGoNext) { setActiveLayer(guidedPath[guidedCurrent + 1]); setActiveView("layers"); } }}
                         disabled={atEnd || nextLocked}
                         style={{
                           padding: "12px 20px", borderRadius: 10,
@@ -598,6 +666,40 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                 getLayerHealth={getLayerHealth}
                 getHealthColor={getHealthColor}
                 onSelectLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
+              />
+            )}
+
+            {activeView === "research" && (
+              <ResearchView
+                blueprint={blueprint}
+                skillLevel={config?.skillLevel}
+                onNavigateLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
+              />
+            )}
+
+            {activeView === "diagrams" && (
+              <DiagramsView
+                blueprint={blueprint}
+                skillLevel={config?.skillLevel}
+                onNavigateLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
+              />
+            )}
+
+            {activeView === "code" && (
+              <CodeWorkspace
+                blueprint={blueprint}
+                config={config}
+                name={name}
+                checked={checked}
+                onToggle={onToggle}
+                modelId={modelId}
+                apiKey={apiKey}
+                answers={answers}
+                onNavigateLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
+                onAddFeature={onAddFeature}
+                addingFeature={addingFeature}
+                onRefreshSteps={onRefreshSteps}
+                refreshingSteps={refreshingSteps}
               />
             )}
           </div>
@@ -664,20 +766,26 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
             <div data-tour="view-switcher" style={{ margin: "0 10px 8px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>
               {[
                 { id: "layers", label: "LAYERS", color: "#E8C547" },
+                { id: "code", label: "CODE", color: "#7EE8A2", locked: !isCodeUnlocked },
+                { id: "research", label: "RESEARCH", color: "#14B8A6" },
+                { id: "diagrams", label: "DIAGRAMS", color: "#4FC4CF" },
                 { id: "birdseye", label: "MAP", color: "#4FC4CF" },
                 { id: "compare", label: "COMPARE", color: "#B39DDB" },
                 { id: "promptbuilder", label: "PROMPTS", color: "#CE93D8" },
                 { id: "errorlab", label: "ERRORS", color: "#FF8A65" },
               ].map(v => (
-                <button key={v.id} onClick={() => setActiveView(v.id)}
+                <button key={v.id}
+                  onClick={() => { if (!v.locked) setActiveView(v.id); }}
+                  title={v.locked ? `Complete planning questions first (${inputQuestionsRemaining} remaining)` : ""}
                   style={{
-                    padding: "8px", borderRadius: 6, cursor: "pointer",
+                    padding: "8px", borderRadius: 6, cursor: v.locked ? "not-allowed" : "pointer",
                     background: activeView === v.id ? `rgba(${rgb(v.color)},0.1)` : "rgba(255,255,255,0.03)",
                     border: `1px solid ${activeView === v.id ? `rgba(${rgb(v.color)},0.3)` : "rgba(255,255,255,0.06)"}`,
                     fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
-                    color: activeView === v.id ? v.color : "rgba(255,255,255,0.3)",
+                    color: activeView === v.id ? v.color : v.locked ? "rgba(255,255,255,0.15)" : "rgba(255,255,255,0.3)",
+                    opacity: v.locked ? 0.5 : 1,
                   }}>
-                  {v.label}
+                  {v.locked ? "🔒 " : ""}{v.label}
                 </button>
               ))}
             </div>
@@ -774,6 +882,40 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
                 getLayerHealth={getLayerHealth}
                 getHealthColor={getHealthColor}
                 onSelectLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
+              />
+            )}
+
+            {activeView === "research" && (
+              <ResearchView
+                blueprint={blueprint}
+                skillLevel={config?.skillLevel}
+                onNavigateLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
+              />
+            )}
+
+            {activeView === "diagrams" && (
+              <DiagramsView
+                blueprint={blueprint}
+                skillLevel={config?.skillLevel}
+                onNavigateLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
+              />
+            )}
+
+            {activeView === "code" && (
+              <CodeWorkspace
+                blueprint={blueprint}
+                config={config}
+                name={name}
+                checked={checked}
+                onToggle={onToggle}
+                modelId={modelId}
+                apiKey={apiKey}
+                answers={answers}
+                onNavigateLayer={lid => { setActiveLayer(lid); setActiveView("layers"); }}
+                onAddFeature={onAddFeature}
+                addingFeature={addingFeature}
+                onRefreshSteps={onRefreshSteps}
+                refreshingSteps={refreshingSteps}
               />
             )}
 
