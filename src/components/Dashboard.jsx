@@ -646,20 +646,6 @@ export default function Dashboard({ name, blueprint, config, onReset, checked, o
             </div>
           )}
 
-          {/* Current Layer Indicator */}
-          <div style={{ padding: "8px 24px", borderBottom: "1px solid rgba(255,255,255,0.04)", display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-            <div style={{
-              padding: "6px 14px", borderRadius: 7,
-              background: `rgba(${rgb(layer?.color || "#E8C547")},0.1)`,
-              border: `1px solid rgba(${rgb(layer?.color || "#E8C547")},0.25)`,
-              fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
-              color: layer?.color || "#E8C547",
-              display: "flex", alignItems: "center", gap: 5,
-            }}>
-              <span style={{ fontSize: 10 }}>{layer?.icon || "◎"}</span> {layer?.name?.toUpperCase() || "LAYER"}
-            </div>
-          </div>
-
           {/* Guided Content */}
           <div data-tour="main-content" style={{ flex: 1, overflowY: "auto", padding: "24px 28px", maxWidth: 900, margin: "0 auto", width: "100%" }} className="dashboard-main">
             {activeView === "layers" && (
