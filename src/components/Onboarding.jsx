@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
-import { MODELS, AI_TOOLS, IDES, TECH_STACKS, SKILL_LEVELS, PROJECT_STAGES, TEAM_SIZES, EXAMPLES, LAYERS } from "../constants";
+import { MODELS, AI_TOOLS, IDES, TECH_STACKS, SKILL_LEVELS, PROJECT_STAGES, TEAM_SIZES, EXAMPLES, LAYERS, PLATFORMS } from "../constants";
 import { rgb } from "../utils";
+import { buildStackRecommendPrompt } from "../prompts";
 
 function formatTimeAgo(ts) {
   const diff = Date.now() - ts;
@@ -140,6 +141,14 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
   const [confirmingDelete, setConfirmingDelete] = useState(null);
   const [hoveredExample, setHoveredExample] = useState(null);
 
+  // AI Stack Recommender
+  const [showStackModal, setShowStackModal] = useState(false);
+  const [stackPlatform, setStackPlatform] = useState("web");
+  const [stackLoading, setStackLoading] = useState(false);
+  const [stackResult, setStackResult] = useState(null);
+  const [stackError, setStackError] = useState(null);
+  const [swappedAlts, setSwappedAlts] = useState({});
+
   function selectModel(id) {
     setModel(id);
     localStorage.setItem("aeos_last_model", id);
@@ -200,6 +209,67 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
     };
     await onSubmit(name.trim(), desc.trim(), model, apiKey.trim(), config);
     setBusy(false);
+  }
+
+  async function recommendStack() {
+    if (!name.trim() || !desc.trim()) return;
+    setStackLoading(true);
+    setStackError(null);
+    setStackResult(null);
+    setSwappedAlts({});
+
+    const openaiKey = import.meta.env.VITE_OPENAI_API_KEY;
+    if (!openaiKey) {
+      setStackError("OpenAI API key not configured. Please set VITE_OPENAI_API_KEY.");
+      setStackLoading(false);
+      return;
+    }
+
+    const systemPrompt = buildStackRecommendPrompt({
+      projectName: name.trim(),
+      projectDesc: desc.trim(),
+      platform: stackPlatform,
+    });
+
+    try {
+      const res = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${openaiKey}` },
+        body: JSON.stringify({
+          model: "gpt-4o", max_tokens: 2048,
+          response_format: { type: "json_object" },
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: `Recommend the best tech stack for "${name.trim()}": ${desc.trim()}` }
+          ]
+        })
+      });
+      const d = await res.json();
+      if (d.error) throw new Error(d.error.message);
+      const text = d.choices?.[0]?.message?.content || "";
+      if (!text) throw new Error("No response from AI");
+      const parsed = JSON.parse(text.replace(/```json\s*|```\s*/g, "").trim());
+      if (!parsed.recommendations) throw new Error("Invalid response format");
+      setStackResult(parsed);
+    } catch (e) {
+      setStackError(e.message);
+    }
+    setStackLoading(false);
+  }
+
+  function applyStackRecommendations() {
+    if (!stackResult?.recommendations) return;
+    const recs = stackResult.recommendations;
+    const alts = stackResult.alternatives || {};
+    setTechStack({
+      frontend: (swappedAlts.frontend ? alts.frontend?.pick : recs.frontend?.pick) || "",
+      backend: (swappedAlts.backend ? alts.backend?.pick : recs.backend?.pick) || "",
+      database: (swappedAlts.database ? alts.database?.pick : recs.database?.pick) || "",
+      hosting: (swappedAlts.hosting ? alts.hosting?.pick : recs.hosting?.pick) || "",
+    });
+    setShowStackModal(false);
+    setStackResult(null);
+    setSwappedAlts({});
   }
 
   // ─── Step indicator (shared) ────────────────────────────────────
@@ -471,7 +541,24 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
 
               {/* Tech Stack row */}
               <Card style={{ marginBottom: 12 }}>
-                <SectionLabel>TECH STACK</SectionLabel>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                  <SectionLabel>TECH STACK</SectionLabel>
+                  <button
+                    onClick={() => { setShowStackModal(true); setStackResult(null); setStackError(null); setSwappedAlts({}); }}
+                    disabled={!name.trim() || !desc.trim()}
+                    style={{
+                      padding: "5px 12px", borderRadius: 6, cursor: name.trim() && desc.trim() ? "pointer" : "not-allowed",
+                      background: "rgba(126,232,162,0.08)", border: "1px solid rgba(126,232,162,0.25)",
+                      fontFamily: "JetBrains Mono,monospace", fontSize: 9, letterSpacing: 1,
+                      color: name.trim() && desc.trim() ? "#7EE8A2" : "rgba(126,232,162,0.3)",
+                      transition: "all 0.2s", display: "flex", alignItems: "center", gap: 6,
+                    }}
+                    onMouseEnter={e => { if (name.trim() && desc.trim()) { e.currentTarget.style.background = "rgba(126,232,162,0.15)"; e.currentTarget.style.boxShadow = "0 0 12px rgba(126,232,162,0.15)"; } }}
+                    onMouseLeave={e => { e.currentTarget.style.background = "rgba(126,232,162,0.08)"; e.currentTarget.style.boxShadow = "none"; }}
+                  >
+                    ✦ LET AI PICK FOR ME
+                  </button>
+                </div>
                 <div style={{ display: "flex", gap: 12 }}>
                   {Object.entries(TECH_STACKS).map(([cat, { label, options }]) => (
                     <StackDropdown key={cat} label={label} value={techStack[cat]} options={options}
@@ -638,6 +725,194 @@ export default function Onboarding({ onSubmit, error, defaultName, defaultDesc, 
           </>
         )}
       </div>
+
+      {/* ═══════════════════════════════════════════════════════════════
+          AI STACK RECOMMENDER MODAL
+          ═══════════════════════════════════════════════════════════════ */}
+      {showStackModal && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
+          {/* Backdrop */}
+          <div onClick={() => { if (!stackLoading) { setShowStackModal(false); setStackResult(null); } }} style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.7)", backdropFilter: "blur(8px)" }} />
+
+          {/* Modal */}
+          <div style={{
+            position: "relative", width: "100%", maxWidth: 600, maxHeight: "85vh", overflowY: "auto",
+            background: "rgba(15,15,25,0.98)", border: "1px solid rgba(126,232,162,0.2)",
+            borderRadius: 18, padding: "28px 32px", boxShadow: "0 20px 60px rgba(0,0,0,0.6)",
+            animation: "fadeUp 0.3s ease both",
+          }}>
+            {/* Header */}
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 20 }}>
+              <div>
+                <div style={{ fontFamily: "Syne,sans-serif", fontSize: 20, fontWeight: 700, color: "#fff" }}>Stack Recommender</div>
+                <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.25)", letterSpacing: 2, marginTop: 3 }}>AI-POWERED TECHNOLOGY SELECTION</div>
+              </div>
+              <button onClick={() => { if (!stackLoading) { setShowStackModal(false); setStackResult(null); } }}
+                style={{ background: "none", border: "none", color: "rgba(255,255,255,0.3)", cursor: "pointer", fontSize: 18, padding: "4px 8px" }}>
+                ✕
+              </button>
+            </div>
+
+            {/* Project context preview */}
+            <div style={{ padding: "10px 14px", background: "rgba(232,197,71,0.06)", border: "1px solid rgba(232,197,71,0.12)", borderRadius: 10, marginBottom: 16, fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.4)", lineHeight: 1.6 }}>
+              <span style={{ color: "#E8C547", marginRight: 8, fontSize: 8, letterSpacing: 2 }}>PROJECT</span>
+              <span style={{ color: "#fff", fontWeight: 600 }}>{name}</span> — {desc.slice(0, 120)}{desc.length > 120 ? "…" : ""}
+            </div>
+
+            {/* Platform selector */}
+            <div style={{ marginBottom: 20 }}>
+              <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.2)", letterSpacing: 2, marginBottom: 8 }}>SELECT PLATFORM</div>
+              <div style={{ display: "flex", gap: 8 }}>
+                {PLATFORMS.map(p => (
+                  <button key={p.id}
+                    onClick={() => { if (p.available) setStackPlatform(p.id); }}
+                    style={{
+                      flex: 1, padding: "12px 14px", borderRadius: 10, cursor: p.available ? "pointer" : "not-allowed",
+                      background: stackPlatform === p.id && p.available ? "rgba(126,232,162,0.1)" : "rgba(255,255,255,0.03)",
+                      border: `1px solid ${stackPlatform === p.id && p.available ? "rgba(126,232,162,0.3)" : "rgba(255,255,255,0.06)"}`,
+                      textAlign: "center", transition: "all 0.2s",
+                      opacity: p.available ? 1 : 0.35,
+                    }}
+                  >
+                    <div style={{ fontSize: 20, marginBottom: 4 }}>{p.icon}</div>
+                    <div style={{ fontFamily: "Syne,sans-serif", fontSize: 12, fontWeight: 700, color: stackPlatform === p.id && p.available ? "#7EE8A2" : "rgba(255,255,255,0.5)" }}>{p.name}</div>
+                    {!p.available && <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 7, color: "rgba(255,255,255,0.2)", letterSpacing: 1, marginTop: 2 }}>COMING SOON</div>}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Results or loading or initial state */}
+            {!stackResult && !stackLoading && !stackError && (
+              <button onClick={recommendStack}
+                style={{
+                  width: "100%", padding: "14px", borderRadius: 10,
+                  background: "linear-gradient(135deg,#7EE8A2,#4FC4CF)",
+                  border: "none", fontFamily: "Syne,sans-serif", fontSize: 13, fontWeight: 700, letterSpacing: 2,
+                  color: "#0A0A0F", cursor: "pointer", transition: "all 0.3s",
+                  boxShadow: "0 0 20px rgba(126,232,162,0.2)",
+                  display: "flex", alignItems: "center", justifyContent: "center", gap: 10,
+                }}>
+                ✦ ANALYZE & RECOMMEND STACK
+              </button>
+            )}
+
+            {stackLoading && (
+              <div style={{ textAlign: "center", padding: "30px 0" }}>
+                <div style={{ fontSize: 32, marginBottom: 12, animation: "spin 2s linear infinite", display: "inline-block" }}>✦</div>
+                <div style={{ fontFamily: "Syne,sans-serif", fontSize: 14, fontWeight: 700, color: "#7EE8A2", marginBottom: 6 }}>Analyzing your project...</div>
+                <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.25)" }}>Researching the best technologies for {name}</div>
+              </div>
+            )}
+
+            {stackError && (
+              <div>
+                <div style={{ padding: "12px 16px", background: "rgba(255,50,50,0.08)", border: "1px solid rgba(255,80,80,0.2)", borderRadius: 10, fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "#FF8888", marginBottom: 12 }}>{stackError}</div>
+                <button onClick={recommendStack}
+                  style={{ width: "100%", padding: "12px", borderRadius: 8, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.5)", cursor: "pointer", letterSpacing: 2 }}>
+                  TRY AGAIN
+                </button>
+              </div>
+            )}
+
+            {stackResult && (
+              <div style={{ animation: "fadeUp 0.3s ease both" }}>
+                {/* Recommendation cards with alternatives */}
+                <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 16 }}>
+                  {["frontend", "backend", "database", "hosting"].map(cat => {
+                    const rec = stackResult.recommendations?.[cat];
+                    const alt = stackResult.alternatives?.[cat];
+                    if (!rec) return null;
+                    const isSwapped = !!swappedAlts[cat];
+                    const active = isSwapped && alt ? alt : rec;
+                    const other = isSwapped && alt ? rec : alt;
+                    const catColors = { frontend: "#E8C547", backend: "#4FC4CF", database: "#B39DDB", hosting: "#7EE8A2" };
+                    const color = catColors[cat];
+                    return (
+                      <div key={cat} style={{
+                        borderRadius: 12, overflow: "hidden",
+                        border: `1px solid rgba(${rgb(color)},0.18)`,
+                      }}>
+                        {/* Active pick */}
+                        <div style={{ padding: "14px 18px", background: `rgba(${rgb(color)},0.05)` }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                            <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.2)", letterSpacing: 2 }}>
+                              {cat.toUpperCase()} {isSwapped ? "· ALTERNATIVE" : "· RECOMMENDED"}
+                            </span>
+                            <span style={{ fontFamily: "Syne,sans-serif", fontSize: 15, fontWeight: 700, color }}>{active.pick}</span>
+                          </div>
+                          <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 11, color: "rgba(255,255,255,0.5)", lineHeight: 1.7 }}>{active.why}</div>
+                        </div>
+
+                        {/* Alternative option */}
+                        {other && (
+                          <div style={{ padding: "10px 18px", background: "rgba(255,255,255,0.015)", borderTop: `1px solid rgba(${rgb(color)},0.1)`, display: "flex", alignItems: "flex-start", gap: 12 }}>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
+                                <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 7, color: "rgba(255,179,71,0.6)", letterSpacing: 2 }}>{isSwapped ? "ORIGINAL" : "ALTERNATIVE"}</span>
+                                <span style={{ fontFamily: "Syne,sans-serif", fontSize: 12, fontWeight: 700, color: "rgba(255,255,255,0.5)" }}>{other.pick}</span>
+                              </div>
+                              <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.3)", lineHeight: 1.6 }}>{other.why}</div>
+                            </div>
+                            <button
+                              onClick={() => setSwappedAlts(prev => ({ ...prev, [cat]: !prev[cat] }))}
+                              style={{
+                                padding: "5px 10px", borderRadius: 6, cursor: "pointer", flexShrink: 0, marginTop: 2,
+                                background: `rgba(${rgb(color)},0.08)`, border: `1px solid rgba(${rgb(color)},0.2)`,
+                                fontFamily: "JetBrains Mono,monospace", fontSize: 8, color, letterSpacing: 1,
+                                transition: "all 0.2s",
+                              }}
+                              onMouseEnter={e => { e.currentTarget.style.background = `rgba(${rgb(color)},0.15)`; }}
+                              onMouseLeave={e => { e.currentTarget.style.background = `rgba(${rgb(color)},0.08)`; }}
+                            >
+                              SWAP ↕
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Stack synergy */}
+                {stackResult.stackSynergy && (
+                  <div style={{ padding: "10px 14px", background: "rgba(126,232,162,0.06)", border: "1px solid rgba(126,232,162,0.15)", borderRadius: 10, marginBottom: 16, fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.5)", lineHeight: 1.6 }}>
+                    <span style={{ color: "#7EE8A2", marginRight: 8, fontSize: 8, letterSpacing: 2 }}>SYNERGY</span>{stackResult.stackSynergy}
+                  </div>
+                )}
+
+                {/* Action buttons */}
+                <div style={{ display: "flex", gap: 10 }}>
+                  <button onClick={applyStackRecommendations}
+                    style={{
+                      flex: 1, padding: "14px", borderRadius: 10,
+                      background: "linear-gradient(135deg,#7EE8A2,#4FC4CF)",
+                      border: "none", fontFamily: "Syne,sans-serif", fontSize: 12, fontWeight: 700, letterSpacing: 2,
+                      color: "#0A0A0F", cursor: "pointer", transition: "all 0.3s",
+                      boxShadow: "0 0 15px rgba(126,232,162,0.2)",
+                    }}>
+                    USE AI RECOMMENDATIONS
+                  </button>
+                  <button onClick={() => { setShowStackModal(false); setStackResult(null); }}
+                    style={{
+                      padding: "14px 20px", borderRadius: 10,
+                      background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)",
+                      fontFamily: "JetBrains Mono,monospace", fontSize: 10, letterSpacing: 2,
+                      color: "rgba(255,255,255,0.4)", cursor: "pointer", transition: "all 0.2s",
+                    }}>
+                    CHOOSE MY OWN
+                  </button>
+                </div>
+
+                {/* Hint about editing */}
+                <div style={{ textAlign: "center", marginTop: 10, fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.15)", lineHeight: 1.6 }}>
+                  You can always change individual selections after applying
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -128,8 +128,12 @@ export const TECH_STACKS = {
       { id: "react", name: "React" },
       { id: "nextjs", name: "Next.js" },
       { id: "vue", name: "Vue" },
+      { id: "nuxtjs", name: "Nuxt.js" },
       { id: "svelte", name: "Svelte" },
       { id: "angular", name: "Angular" },
+      { id: "remix", name: "Remix" },
+      { id: "astro", name: "Astro" },
+      { id: "solidjs", name: "Solid.js" },
       { id: "react_native", name: "React Native" },
       { id: "flutter", name: "Flutter" },
       { id: "vanilla", name: "Vanilla JS" },
@@ -140,11 +144,16 @@ export const TECH_STACKS = {
     label: "Backend",
     options: [
       { id: "node_express", name: "Node + Express" },
+      { id: "node_hono", name: "Node + Hono" },
       { id: "python_django", name: "Python + Django" },
       { id: "python_fastapi", name: "Python + FastAPI" },
+      { id: "python_flask", name: "Python + Flask" },
       { id: "go", name: "Go" },
       { id: "rails", name: "Ruby on Rails" },
       { id: "java_spring", name: "Java + Spring" },
+      { id: "php_laravel", name: "PHP + Laravel" },
+      { id: "rust_axum", name: "Rust + Axum" },
+      { id: "deno", name: "Deno" },
       { id: "none_be", name: "None / Serverless" },
     ],
   },
@@ -154,9 +163,12 @@ export const TECH_STACKS = {
       { id: "postgres", name: "PostgreSQL" },
       { id: "mysql", name: "MySQL" },
       { id: "mongodb", name: "MongoDB" },
+      { id: "redis", name: "Redis" },
       { id: "supabase", name: "Supabase" },
       { id: "firebase", name: "Firebase" },
       { id: "sqlite", name: "SQLite" },
+      { id: "dynamodb", name: "DynamoDB" },
+      { id: "planetscale", name: "PlanetScale" },
       { id: "none_db", name: "None yet" },
     ],
   },
@@ -170,10 +182,20 @@ export const TECH_STACKS = {
       { id: "railway", name: "Railway" },
       { id: "render", name: "Render" },
       { id: "digitalocean", name: "DigitalOcean" },
+      { id: "flyio", name: "Fly.io" },
+      { id: "cloudflare", name: "Cloudflare" },
       { id: "none_host", name: "Not decided" },
     ],
   },
 };
+
+// ─── Platforms (for AI Stack Recommender) ─────────────────────────
+
+export const PLATFORMS = [
+  { id: "web", name: "Web", icon: "🌐", available: true },
+  { id: "android", name: "Android", icon: "📱", available: false },
+  { id: "ios", name: "iOS", icon: "🍎", available: false },
+];
 
 // ─── Skill Levels ──────────────────────────────────────────────────
 

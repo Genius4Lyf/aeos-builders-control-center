@@ -391,3 +391,71 @@ For relatedLayers, pick 1-3 of the AEOS engineering layers that this error most 
 - deployment: Deploy config, environment variables, hosting, DNS
 - scale: Performance, caching, rate limiting, monitoring, load handling`;
 }
+
+// ─── AI Stack Recommender Prompt ──────────────────────────────────
+
+export function buildStackRecommendPrompt({ projectName, projectDesc, platform }) {
+  return `You are a senior software architect. A developer is starting a new project and needs help choosing the best technology stack. Analyze the project and recommend the optimal technologies.
+
+PROJECT:
+- Name: ${projectName}
+- Description: ${projectDesc}
+- Platform: ${platform}
+
+Research and recommend the best technologies for each category. Consider:
+- The project's specific requirements (real-time? data-heavy? content-focused? e-commerce?)
+- Developer experience and ecosystem maturity
+- Community size, documentation quality, and job market
+- Performance characteristics needed for this project type
+- How well the technologies work together as a stack
+
+Respond ONLY with valid JSON. No markdown, no backticks.
+
+Available options to choose from (you MUST pick from these exact names):
+
+Frontend: React, Next.js, Vue, Nuxt.js, Svelte, Angular, Remix, Astro, Solid.js, React Native, Flutter, Vanilla JS, None / CLI
+Backend: Node + Express, Node + Hono, Python + Django, Python + FastAPI, Python + Flask, Go, Ruby on Rails, Java + Spring, PHP + Laravel, Rust + Axum, Deno, None / Serverless
+Database: PostgreSQL, MySQL, MongoDB, Redis, Supabase, Firebase, SQLite, DynamoDB, PlanetScale, None yet
+Hosting: Vercel, Netlify, AWS, GCP, Railway, Render, DigitalOcean, Fly.io, Cloudflare, Not decided
+
+Format:
+{
+  "recommendations": {
+    "frontend": {
+      "pick": "exact name from the list above",
+      "why": "2-3 sentences explaining why this is the best choice for THIS specific project. Be concrete — reference project features."
+    },
+    "backend": {
+      "pick": "exact name from the list above",
+      "why": "2-3 sentences explaining why"
+    },
+    "database": {
+      "pick": "exact name from the list above",
+      "why": "2-3 sentences explaining why"
+    },
+    "hosting": {
+      "pick": "exact name from the list above",
+      "why": "2-3 sentences explaining why"
+    }
+  },
+  "stackSynergy": "1-2 sentences on how these technologies work well TOGETHER as a unified stack for this project",
+  "alternatives": {
+    "frontend": {
+      "pick": "a DIFFERENT option from the list (not the same as the primary recommendation)",
+      "why": "2-3 sentences explaining when and why this alternative would be a better fit — what trade-off does it favor? (e.g. faster dev speed, better SEO, simpler learning curve)"
+    },
+    "backend": {
+      "pick": "alternative backend option",
+      "why": "2-3 sentences explaining why this could be better depending on priorities"
+    },
+    "database": {
+      "pick": "alternative database option",
+      "why": "2-3 sentences explaining why"
+    },
+    "hosting": {
+      "pick": "alternative hosting option",
+      "why": "2-3 sentences explaining why"
+    }
+  }
+}`;
+}
