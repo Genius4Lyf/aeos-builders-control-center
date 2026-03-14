@@ -87,8 +87,12 @@ export default function CodeWorkspace({
     return p;
   }, [config, blueprint, name]);
 
-  // ─── Workspace Configs ────────────────────────────────────────────
-  const starterConfigs = useMemo(() => blueprint?.layers?.tooling?.starterConfigs || [], [blueprint]);
+  // ─── Workspace Configs (tooling + deployment merged) ─────────────
+  const starterConfigs = useMemo(() => {
+    const toolingConfigs = (blueprint?.layers?.tooling?.starterConfigs || []).map(c => ({ ...c, source: "tooling" }));
+    const deployConfigs = (blueprint?.layers?.deployment?.starterConfigs || []).map(c => ({ ...c, source: "deployment" }));
+    return [...toolingConfigs, ...deployConfigs];
+  }, [blueprint]);
   const toolConfig = useMemo(() => blueprint?.layers?.ai_workflow?.toolConfig || null, [blueprint]);
   const setupSteps = toolConfig?.setupSteps || [];
   const allSetupDone = setupChecks.init && setupChecks.config && setupChecks.aiTool;
@@ -343,7 +347,7 @@ export default function CodeWorkspace({
                 </span>
               </div>
               <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.3)", marginTop: 2 }}>
-                {starterConfigs.length} config files to review and apply to your project
+                {starterConfigs.length} config files — dev tools + deployment
               </div>
             </div>
             <span style={{ fontSize: 12, color: "rgba(255,255,255,0.2)", transform: expandedSetup === "config" ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.2s" }}>▾</span>
@@ -352,14 +356,22 @@ export default function CodeWorkspace({
             <div style={{ padding: "0 16px 16px" }}>
               {starterConfigs.length > 0 ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  {starterConfigs.map((cfg, i) => (
-                    <div key={i} style={{ borderRadius: 10, background: "rgba(0,0,0,0.2)", border: "1px solid rgba(255,213,79,0.08)", overflow: "hidden" }}>
+                  {starterConfigs.map((cfg, i) => {
+                    const isDeploy = cfg.source === "deployment";
+                    const cfgColor = isDeploy ? "#A5D6A7" : "#FFD54F";
+                    return (
+                    <div key={i} style={{ borderRadius: 10, background: "rgba(0,0,0,0.2)", border: `1px solid rgba(${isDeploy ? "165,214,167" : "255,213,79"},0.08)`, overflow: "hidden" }}>
                       <div style={{ padding: "10px 14px", display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid rgba(255,255,255,0.04)" }}>
                         <div>
-                          <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 12, fontWeight: 600, color: "#FFD54F" }}>{cfg.filename}</span>
+                          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                            <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 12, fontWeight: 600, color: cfgColor }}>{cfg.filename}</span>
+                            <span style={{ padding: "1px 6px", borderRadius: 4, fontFamily: "JetBrains Mono,monospace", fontSize: 7, letterSpacing: 1, background: isDeploy ? "rgba(165,214,167,0.1)" : "rgba(255,213,79,0.1)", border: `1px solid rgba(${isDeploy ? "165,214,167" : "255,213,79"},0.2)`, color: cfgColor }}>
+                              {isDeploy ? "DEPLOY" : "DEV"}
+                            </span>
+                          </div>
                           <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.3)", marginTop: 2 }}>{cfg.description}</div>
                         </div>
-                        <CopyButton text={cfg.content} color="#FFD54F" />
+                        <CopyButton text={cfg.content} color={cfgColor} />
                       </div>
                       <pre style={{
                         padding: 12, margin: 0,
@@ -368,7 +380,8 @@ export default function CodeWorkspace({
                         maxHeight: 200, overflow: "auto",
                       }}>{cfg.content}</pre>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.2)", padding: 12 }}>
