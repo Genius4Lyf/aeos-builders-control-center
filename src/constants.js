@@ -111,7 +111,8 @@ export const IDES = [
 // ─── AI Coding Tools (standalone tools that work WITH your editor) ─
 
 export const AI_TOOLS = [
-  { id: "claude_code", name: "Claude Code", color: "#D4A574", desc: "Terminal-based AI pair programmer" },
+  { id: "claude_code", name: "Claude CLI", color: "#D4A574", desc: "Anthropic's terminal AI coding agent" },
+  { id: "gemini_cli", name: "Gemini CLI", color: "#4285F4", desc: "Google's terminal AI coding agent" },
   { id: "copilot", name: "Copilot", color: "#6E7681", desc: "GitHub AI code assistant" },
   { id: "codex", name: "Codex", color: "#10A37F", desc: "OpenAI's async coding agent" },
   { id: "aider", name: "Aider", color: "#14B8A6", desc: "Terminal AI pair programming" },

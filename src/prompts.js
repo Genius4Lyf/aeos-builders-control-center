@@ -295,7 +295,7 @@ Format:
       "setupSteps": ["3-5 steps to configure ${ctx.toolName}"],
       "featuresYouShouldUse": [{"feature": "name", "impact": "high|medium", "reason": "why", "howTo": "setup"}],
       "promptPatterns": [{"name": "pattern name", "description": "when to use", "template": "ready-to-paste prompt"}],
-      "dontDelegate": ["things to write yourself"]
+      "dontDelegate": ["things to write yourself"]${getToolSkillsHint(ctx)}
     },
     "insight": "..."
   },
@@ -386,6 +386,74 @@ function getStageContext(stage) {
   if (stage === "mvp") return "- Stage: MVP exists — needs hardening. Focus on testing gaps, security holes, and deployment readiness. The architecture is likely already chosen.";
   if (stage === "scaling") return "- Stage: Scaling with real users. Focus on performance, observability, cost optimization, and operational concerns. Assume basics are in place.";
   return "- Stage: Not specified";
+}
+
+// ─── AI Tool Skills Hint (injected into toolConfig when relevant) ──
+
+function getToolSkillsHint(ctx) {
+  const tool = ctx.toolName?.toLowerCase() || "";
+
+  // Common: every tool gets context files with WHY explanations
+  const contextFilesHint = `,
+      "contextFiles": [
+        {
+          "filename": "file path relative to project root",
+          "content": "Complete file content ready to save",
+          "why": "1-2 sentences explaining WHY this file matters and what happens without it"
+        }
+      ]`;
+
+  if (tool.includes("claude")) {
+    return `${contextFilesHint},
+      "recommendedSkills": [
+        {
+          "name": "skill kebab-case name",
+          "description": "when this skill should be used",
+          "skillMd": "Complete SKILL.md content with frontmatter (---\\nname: ...\\ndescription: ...\\n---) and instructions. Use $ARGUMENTS for user input. Use !\\u0060command\\u0060 for dynamic context injection."
+        }
+      ]
+
+CLAUDE CLI SETUP — generate these context files:
+1. CLAUDE.md (project root) — Project overview, tech stack, folder structure, coding conventions, architecture rules, what to avoid. This is the MOST important file — Claude reads it before every response.
+2. .claude/settings.json — Allowed tools and permissions so Claude doesn't ask for confirmation on routine operations.
+Generate 3-4 project-specific skills for .claude/skills/<name>/SKILL.md (component generators, test generators, migration creators, deploy checks, etc.).
+- Skills frontmatter: name, description, disable-model-invocation, allowed-tools. Use $ARGUMENTS for input, !\\u0060command\\u0060 for live data.
+Each contextFile needs a "why" explaining what it does and why it matters.`;
+  }
+
+  if (tool.includes("gemini")) {
+    return `${contextFilesHint}
+
+GEMINI CLI SETUP — generate these context files:
+1. GEMINI.md (project root) — Project overview, tech stack, coding conventions, architecture rules, folder structure. Gemini CLI reads this automatically as system prompt context.
+2. .gemini/settings.json — Gemini CLI settings (theme, model preferences if applicable).
+3. .geminiignore — Files/folders Gemini should ignore (node_modules, dist, build, .env, coverage, etc.) to save context window.
+4. .gemini/GEMINI.md — Detailed system instructions: act as senior engineer, follow architecture, check existing code before writing new, update docs when adding features.
+Each contextFile needs a "why" explaining what it does and why it matters.
+Also include key CLI tips in setupSteps: plan mode for complex tasks, /memory commands, checkpointing for long sessions, headless mode for scripting.`;
+  }
+
+  if (tool.includes("cursor")) {
+    return `${contextFilesHint}
+
+CURSOR SETUP — generate these context files:
+1. .cursorrules — Complete rules file: project overview, tech stack conventions, folder structure, coding patterns, architecture rules, what NOT to do. Cursor reads this for every AI suggestion.
+2. .cursorignore — Files/folders to exclude from Cursor's context (node_modules, dist, .env, etc.).
+Each contextFile needs a "why" explaining what it does and why it matters.`;
+  }
+
+  if (tool.includes("copilot")) {
+    return `${contextFilesHint}
+
+COPILOT SETUP — generate these context files:
+1. .github/copilot-instructions.md — Project-specific instructions for GitHub Copilot: conventions, patterns, architecture rules.
+Each contextFile needs a "why" explaining what it does and why it matters.`;
+  }
+
+  // Generic tools — still generate basic context file
+  return `${contextFilesHint}
+
+Generate 1-2 context files appropriate for ${ctx.toolName}: a project README or AI instructions file that describes the project, tech stack, and coding conventions. Each needs a "why" field.`;
 }
 
 // ─── Deepen Layer Prompt Builder ───────────────────────────────────

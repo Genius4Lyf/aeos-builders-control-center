@@ -69,6 +69,15 @@ export default function CodeWorkspace({
       });
     }
 
+    // AI tool context files
+    const contextFiles = blueprint?.layers?.ai_workflow?.toolConfig?.contextFiles || [];
+    if (contextFiles.length) {
+      p += `\n\nCreate these AI tool context files:`;
+      contextFiles.forEach(c => {
+        p += `\n- ${c.filename}`;
+      });
+    }
+
     p += `\n\nAlso:`;
     p += `\n- Initialize git with a proper .gitignore`;
     p += `\n- Add useful npm scripts (dev, build, lint, format${stack.backend ? ", start" : ""})`;
@@ -444,11 +453,165 @@ export default function CodeWorkspace({
                 </div>
               )}
               {toolConfig?.dontDelegate?.length > 0 && (
-                <div style={{ padding: "10px 12px", borderRadius: 8, background: "rgba(255,80,80,0.04)", border: "1px solid rgba(255,80,80,0.1)" }}>
+                <div style={{ padding: "10px 12px", borderRadius: 8, background: "rgba(255,80,80,0.04)", border: "1px solid rgba(255,80,80,0.1)", marginBottom: 12 }}>
                   <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "#FF5A5A", letterSpacing: 2, marginBottom: 6 }}>WRITE THESE YOURSELF — DON'T DELEGATE TO AI</div>
                   {toolConfig.dontDelegate.map((item, i) => (
                     <div key={i} style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,200,200,0.6)", lineHeight: 1.6, display: "flex", gap: 6 }}>
                       <span style={{ color: "rgba(255,80,80,0.4)" }}>×</span> {item}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {/* Claude Code Skills */}
+              {toolConfig?.recommendedSkills?.length > 0 && (
+                <div style={{ marginBottom: 12 }}>
+                  <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "#D4A574", letterSpacing: 2, marginBottom: 8 }}>RECOMMENDED SKILLS — .claude/skills/</div>
+                  <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.25)", marginBottom: 10, lineHeight: 1.6 }}>
+                    Save each skill as .claude/skills/{"<name>"}/SKILL.md in your project. Claude Code will use them automatically.
+                  </div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    {toolConfig.recommendedSkills.map((skill, i) => (
+                      <div key={i} style={{ borderRadius: 10, background: "rgba(0,0,0,0.2)", border: "1px solid rgba(212,165,116,0.1)", overflow: "hidden" }}>
+                        <div style={{ padding: "10px 14px", display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid rgba(255,255,255,0.04)" }}>
+                          <div>
+                            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                              <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 11, fontWeight: 600, color: "#D4A574" }}>{skill.name}</span>
+                              <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "rgba(255,255,255,0.15)" }}>.claude/skills/{skill.name}/SKILL.md</span>
+                            </div>
+                            <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.3)", marginTop: 2 }}>{skill.description}</div>
+                          </div>
+                          <CopyButton text={skill.skillMd} color="#D4A574" />
+                        </div>
+                        <pre style={{
+                          padding: 12, margin: 0,
+                          fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.5)",
+                          whiteSpace: "pre-wrap", wordBreak: "break-word", lineHeight: 1.6,
+                          maxHeight: 200, overflow: "auto",
+                        }}>{skill.skillMd}</pre>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {/* Gemini CLI Config */}
+              {toolConfig?.geminiConfig && (
+                <div style={{ marginBottom: 12 }}>
+                  <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "#4285F4", letterSpacing: 2, marginBottom: 8 }}>GEMINI CLI — PROJECT CONFIG</div>
+                  {toolConfig.geminiConfig.settingsContent && (
+                    <div style={{ borderRadius: 10, background: "rgba(0,0,0,0.2)", border: "1px solid rgba(66,133,244,0.1)", overflow: "hidden", marginBottom: 8 }}>
+                      <div style={{ padding: "10px 14px", display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid rgba(255,255,255,0.04)" }}>
+                        <div>
+                          <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 11, fontWeight: 600, color: "#4285F4" }}>GEMINI.md</span>
+                          <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.3)", marginTop: 2 }}>Project context file — save to your project root</div>
+                        </div>
+                        <CopyButton text={toolConfig.geminiConfig.settingsContent} color="#4285F4" />
+                      </div>
+                      <pre style={{
+                        padding: 12, margin: 0,
+                        fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.5)",
+                        whiteSpace: "pre-wrap", wordBreak: "break-word", lineHeight: 1.6,
+                        maxHeight: 250, overflow: "auto",
+                      }}>{toolConfig.geminiConfig.settingsContent}</pre>
+                    </div>
+                  )}
+                  {toolConfig.geminiConfig.recommendedExtensions?.length > 0 && (
+                    <div style={{ padding: "10px 12px", borderRadius: 8, background: "rgba(66,133,244,0.04)", border: "1px solid rgba(66,133,244,0.1)" }}>
+                      <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "#4285F4", letterSpacing: 2, marginBottom: 6 }}>RECOMMENDED EXTENSIONS</div>
+                      {toolConfig.geminiConfig.recommendedExtensions.map((ext, i) => (
+                        <div key={i} style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.5)", lineHeight: 1.6, display: "flex", gap: 6 }}>
+                          <span style={{ color: "#4285F4" }}>→</span> {ext}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+              {/* Cursor Rules */}
+              {toolConfig?.cursorRules && (
+                <div style={{ marginBottom: 12 }}>
+                  <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "#6E7681", letterSpacing: 2, marginBottom: 8 }}>CURSOR RULES — .cursorrules</div>
+                  <div style={{ borderRadius: 10, background: "rgba(0,0,0,0.2)", border: "1px solid rgba(110,118,129,0.1)", overflow: "hidden" }}>
+                    <div style={{ padding: "10px 14px", display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid rgba(255,255,255,0.04)" }}>
+                      <div>
+                        <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 11, fontWeight: 600, color: "#6E7681" }}>.cursorrules</span>
+                        <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.3)", marginTop: 2 }}>Project-specific rules Cursor uses for all AI suggestions</div>
+                      </div>
+                      <CopyButton text={toolConfig.cursorRules} color="#6E7681" />
+                    </div>
+                    <pre style={{
+                      padding: 12, margin: 0,
+                      fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.5)",
+                      whiteSpace: "pre-wrap", wordBreak: "break-word", lineHeight: 1.6,
+                      maxHeight: 250, overflow: "auto",
+                    }}>{toolConfig.cursorRules}</pre>
+                  </div>
+                </div>
+              )}
+              {/* Context Files (all tools) */}
+              {toolConfig?.contextFiles?.length > 0 && (
+                <div style={{ marginBottom: 12 }}>
+                  <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "#E8C547", letterSpacing: 2, marginBottom: 8 }}>PROJECT CONTEXT FILES</div>
+                  <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.25)", marginBottom: 10, lineHeight: 1.6 }}>
+                    These files give {config?.aiToolName || "your AI tool"} deep context about your project. It reads them automatically so every response is tailored to your codebase.
+                  </div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    {toolConfig.contextFiles.map((file, i) => (
+                      <div key={i} style={{ borderRadius: 10, background: "rgba(0,0,0,0.2)", border: "1px solid rgba(232,197,71,0.08)", overflow: "hidden" }}>
+                        <div style={{ padding: "10px 14px", display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid rgba(255,255,255,0.04)" }}>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <span style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 12, fontWeight: 600, color: "#E8C547" }}>{file.filename}</span>
+                            {file.why && (
+                              <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 9, color: "rgba(255,255,255,0.35)", marginTop: 3, lineHeight: 1.5 }}>
+                                <span style={{ color: "#E8C547", fontSize: 8, letterSpacing: 1, marginRight: 6 }}>WHY</span>{file.why}
+                              </div>
+                            )}
+                          </div>
+                          <CopyButton text={file.content} color="#E8C547" />
+                        </div>
+                        <pre style={{
+                          padding: 12, margin: 0,
+                          fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.5)",
+                          whiteSpace: "pre-wrap", wordBreak: "break-word", lineHeight: 1.6,
+                          maxHeight: 220, overflow: "auto",
+                        }}>{file.content}</pre>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {/* WHY THIS SETUP — Learning Section */}
+              {toolConfig && (
+                <div style={{ padding: "14px 16px", borderRadius: 10, background: "rgba(79,196,207,0.04)", border: "1px solid rgba(79,196,207,0.1)" }}>
+                  <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 8, color: "#4FC4CF", letterSpacing: 2, marginBottom: 10 }}>WHY THIS SETUP MATTERS</div>
+                  {[
+                    {
+                      q: "Why do I need context files?",
+                      a: `Without context files, ${config?.aiToolName || "your AI tool"} treats every prompt like a blank slate — it doesn't know your tech stack, coding conventions, or project structure. With them, it acts like a senior engineer who has read your entire codebase. The difference is generic boilerplate vs. code that actually fits your project.`,
+                    },
+                    {
+                      q: "Why separate config from code?",
+                      a: "Configuration files (.eslintrc, .prettierrc, .env.example) enforce standards automatically. Instead of remembering rules, your tools catch mistakes for you. Senior engineers set these up first because fixing bad patterns later costs 10x more time than preventing them.",
+                    },
+                    {
+                      q: "What's the difference between a vibe coder and an engineer here?",
+                      a: "A vibe coder opens the terminal and starts prompting immediately. An engineer spends 15 minutes setting up context files, coding rules, and folder structure — then every AI interaction for the rest of the project is faster, more accurate, and produces code that doesn't need rewriting.",
+                    },
+                    ...(config?.aiToolName?.toLowerCase()?.includes("claude") ? [{
+                      q: "Why do I need CLAUDE.md and skills?",
+                      a: "CLAUDE.md is read before every response — it's like onboarding a new team member once instead of explaining your project every time. Skills turn repetitive workflows (generating components, running migrations, reviewing PRs) into one-command automations that follow your project's exact patterns.",
+                    }] : []),
+                    ...(config?.aiToolName?.toLowerCase()?.includes("gemini") ? [{
+                      q: "Why GEMINI.md and .geminiignore?",
+                      a: "GEMINI.md is loaded as system prompt context — Gemini reads it automatically before every interaction. The .geminiignore prevents Gemini from wasting its context window on node_modules, build artifacts, and secrets. Together they turn Gemini from a generic assistant into a project-aware engineer.",
+                    }] : []),
+                    ...(config?.aiToolName?.toLowerCase()?.includes("cursor") ? [{
+                      q: "Why .cursorrules?",
+                      a: "Cursor reads .cursorrules before every AI suggestion — inline completions, chat responses, and code generation all follow your rules. Without it, Cursor generates code that works but doesn't match your conventions, leading to inconsistent codebases.",
+                    }] : []),
+                  ].map((item, i) => (
+                    <div key={i} style={{ marginBottom: i < 3 ? 10 : 0 }}>
+                      <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 11, fontWeight: 600, color: "rgba(255,255,255,0.55)", marginBottom: 3 }}>{item.q}</div>
+                      <div style={{ fontFamily: "JetBrains Mono,monospace", fontSize: 10, color: "rgba(255,255,255,0.3)", lineHeight: 1.7 }}>{item.a}</div>
                     </div>
                   ))}
                 </div>
